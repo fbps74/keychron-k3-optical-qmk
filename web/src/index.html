@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K3 configurator</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --text: #1c1f24; --muted: #667080; --line: #d5d9e0;
+    --accent: #2f6fed; --accent-text: #ffffff; --key: #ffffff; --bad: #c62828;
+    --u: min(58px, calc((100vw - 48px) / 16));
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171b; --panel: #1f2228; --text: #e8eaee; --muted: #98a1b0; --line: #343944;
+            --accent: #5b8cff; --accent-text: #0d1016; --key: #2a2e36; --bad: #ff7a7a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 24px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  #status { color: var(--muted); }
+  nav { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+  nav button { border: 0; background: none; color: var(--muted); padding: 10px 14px; font: inherit; cursor: pointer;
+               border-bottom: 2px solid transparent; }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 20px 24px 60px; }
+  button, select, input[type=text] { font: inherit; color: var(--text); background: var(--key);
+               border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #connect, #macro-save, #rgb-save { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  body:not(.connected) main { opacity: .45; pointer-events: none; }
+  #layers { display: flex; gap: 6px; margin-bottom: 14px; }
+  #layers button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  #keyboard { position: relative; width: calc(16 * var(--u)); height: calc(6 * var(--u)); margin-bottom: 20px; }
+  .key { position: absolute; height: calc(var(--u) - 4px); padding: 2px; font-size: calc(var(--u) / 5.2);
+         line-height: 1.1; overflow: hidden; overflow-wrap: anywhere; }
+  .key.transparent { color: var(--muted); border-style: dashed; }
+  .key.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #assign { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; max-width: 928px; }
+  #assign h3 { margin: 0 0 4px; font-size: 15px; }
+  details { border-top: 1px solid var(--line); padding: 8px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .buttons button.empty { color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 10px; }
+  form { display: flex; gap: 8px; margin-top: 8px; }
+  form input { flex: 1; font-family: ui-monospace, monospace; }
+  .hint { color: var(--muted); }
+  code { font-family: ui-monospace, monospace; }
+  .macro { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; max-width: 928px; }
+  .macro span { width: 34px; color: var(--muted); }
+  .macro input { flex: 1; font-family: ui-monospace, monospace; }
+  .invalid { border-color: var(--bad) !important; color: var(--bad); }
+  .sliders { display: grid; grid-template-columns: 110px minmax(160px, 420px); gap: 12px 16px; align-items: center; max-width: 560px; }
+  .sliders input[type=range] { width: 100%; }
+  #rgb-swatch { width: 420px; max-width: 100%; height: 22px; border-radius: 6px; border: 1px solid var(--line); }
+  .stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  #toast.error { background: var(--bad); color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>K3 configurator</h1>
+  <button id="connect">Connect keyboard</button>
+  <span id="status">Not connected</span>
+</header>
+<nav>
+  <button data-tab="keymap">Keys</button>
+  <button data-tab="macros">Macros</button>
+  <button data-tab="lighting">Lighting</button>
+  <button data-tab="backup">Backup</button>
+</nav>
+<main>
+  <section id="tab-keymap">
+    <div id="layers"></div>
+    <div id="keyboard"></div>
+    <div id="assign"></div>
+  </section>
+
+  <section id="tab-macros" hidden>
+    <p class="hint">Text is typed as written. <code>{KC_ENT}</code> taps a key, <code>{+KC_LGUI}</code> holds it,
+      <code>{-KC_LGUI}</code> releases it, <code>{250}</code> waits 250 ms, <code>{{</code> and <code>}}</code> are braces.
+      Example: <code>{+KC_LGUI}{KC_SPC}{-KC_LGUI}{300}terminal{KC_ENT}</code>.
+      Put a macro on a key in the Keys tab.</p>
+    <div id="macro-list"></div>
+    <p id="macro-usage" class="hint"></p>
+    <button id="macro-save">Save macros</button>
+  </section>
+
+  <section id="tab-lighting" hidden>
+    <div class="sliders">
+      <label for="rgb-effect">Effect</label><select id="rgb-effect"></select>
+      <label for="rgb-brightness">Brightness</label><input type="range" id="rgb-brightness" min="0" max="255">
+      <label for="rgb-speed">Speed</label><input type="range" id="rgb-speed" min="0" max="255">
+      <label for="rgb-hue">Hue</label><input type="range" id="rgb-hue" min="0" max="255">
+      <label for="rgb-sat">Saturation</label><input type="range" id="rgb-sat" min="0" max="255">
+      <span></span><div id="rgb-swatch"></div>
+    </div>
+    <p class="hint">Changes show on the keyboard at once. They are kept after unplugging only when saved.</p>
+    <button id="rgb-save">Save as default</button>
+  </section>
+
+  <section id="tab-backup" hidden>
+    <div class="stack">
+      <button id="backup-download">Download keymap and macros</button>
+      <label>Restore from file: <input type="file" id="backup-file" accept="application/json"></label>
+      <button id="backup-reset">Reset keymap to firmware defaults</button>
+      <button id="backup-clear-macros">Delete all macros</button>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const K3_TABLE = /*__TABLE__*/null;
+/*__VIA_JS__*/
+/*__APP_JS__*/
+</script>
+</body>
+</html>

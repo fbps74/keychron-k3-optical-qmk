@@ -13,7 +13,8 @@ else is listed as assumed or open.
 | 3. First flash | Done 2026-12-04. Patched image 0dd14c9c is on the keyboard and verified (keys, RGB, caps LED, Mac/Win switch, Fn+Esc, ROM round trip, VIA under load). Open: bootmagic. |
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
-| 6. Port to sn32_develop | Brought forward on the user's request (2026-12-04). Port built and checked offline; not flashed yet. |
+| 6. Port to sn32_develop | Flashed 2026-12-04 13:33 with the user's go (image 3d3f13ac). Boots, VIA protocol 13 verified from the host; key, LED and bootloader checks with the user pending. |
+| 7. Web configurator | `web/k3-config.html` built and tested against the keyboard without a browser; not yet opened in Chrome. |
 
 ## 2026-12-04: recon
 
@@ -519,3 +520,50 @@ trees: per-tree venv (`requirements-<tree>.lock`), overlay copy and
 - The LED driver differs from master (hardware PWM variant, board
   `SN_SN32F240B_PWM`), on the same pins as the optical ISO port.
 - VIA settings are reset (nothing custom is stored at the moment).
+
+### Flash of the develop port (13:33, with explicit go)
+
+Log: `recon/flash-03-develop-port.log`. The user pressed Fn+Esc, the ROM came
+up as 0c45:7040, `scripts/flash.sh isp build/develop/..._via.bin 3d3f13ac...`
+programmed 1024 chunks, ROM checksum 0xa4b3 verified.
+
+- 13:34:00 enumeration as 3434:fe04, bcdDevice 1.00, product "Keychron K3
+  Optical ANSI", serial all zeros. Interfaces: boot keyboard, raw HID, shared
+  (system, consumer, NKRO keyboard). No enumeration error.
+- VIA: protocol 0x000D, 4 layers, 16 macro slots in 215 bytes, RGB matrix
+  channel answers (brightness 255, effect 5, speed 127, hue 0, sat 255).
+  The keymap read back equals the compiled keymap
+  (`keymap/develop-default.json`).
+- `id_switch_matrix_state` returns zeros on this firmware unless VIA is
+  built insecure or unlocked, so `tools/keytest.py` can only use its evdev
+  mode here.
+- `tools/via_stress.py --count 30000`: all answered, 500 requests per
+  second, worst latency 4.7 ms (`recon/via-stress-05-develop.log`). The USB
+  driver of this branch does not have the blanket flag clear.
+- First configured shortcut: MAC_FN [3,9] (Fn+L) = LCTL(LGUI(KC_Q)), which
+  locks macOS. Stored in `keymap/current.json`.
+
+## 2026-12-04: tools for the new firmware
+
+- `tools/k3via.py` detects VIA protocol 9 or 13 and uses the matching
+  keycode table (`tools/keycodes-master.json`, `tools/keycodes-develop.json`).
+  New for protocol 13: macro delays (`{250}`), `rgb` (brightness, effect,
+  speed, hue, saturation, save). `tools/gen_keycodes.py <tree>` also records
+  the list of compiled RGB effects (23 on this build).
+- Web configurator for Chrome (WebHID), single file `web/k3-config.html`,
+  built by `tools/build_web.py` from `web/src/`: keys per layer with a
+  shortcut builder and presets, 16 macros, lighting sliders, backup and
+  restore. It speaks the same protocol code as the tests below.
+- `tools/test_web_via.js --device`: the page's protocol layer (`via.js`)
+  against the keyboard through hidraw: keymap identical to the Python CLI,
+  macro and key write/read back/restore, RGB read, 200 queued requests in
+  order. Offline part: 862 keycode values round-trip, 24 expressions and a
+  macro encode identically to the Python CLI.
+- `tools/test_web_page.js`: the bundled page inside jsdom with a stand-in
+  for `navigator.hid` that forwards to hidraw: connect, 84 keys rendered,
+  preset and shortcut builder assign and read back, bad input rejected,
+  macro save and validation, lighting controls filled, no script errors.
+- Not covered by these tests: real WebHID in Chrome, layout and styling.
+  The page has not been opened in a browser yet.
+- Replies to one process's VIA commands reach every open hidraw handle. Do
+  not run two tools against the keyboard at the same time.

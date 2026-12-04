@@ -9,7 +9,8 @@ each table is derived from the headers of the tree the firmware is built
 from, preprocessed with the flags of the actual build. Run
 scripts/build-firmware.sh <tree> first.
 
-Output: {"keycodes": {name: value}, "aliases": {alias: canonical name}}
+Output: {"keycodes": {name: value}, "aliases": {alias: canonical name},
+         "rgb_effects": [effect name by effect number]}
 """
 import json
 import os
@@ -119,20 +120,33 @@ def parse_aliases(values):
     return aliases
 
 
+def parse_rgb_effects(source, values):
+    """Names of the RGB matrix effects compiled into this build, by effect number."""
+    match = re.search(r"enum\s+rgb_matrix_effects\s*\{(.*?)\}", source, re.S)
+    if not match:
+        return []
+    names = [e.strip().partition("=")[0].strip() for e in match.group(1).split(",") if e.strip()]
+    names = [n for n in names if n != "RGB_MATRIX_EFFECT_MAX"]
+    assert [values[n] for n in names] == list(range(len(names))), "effect numbers are not consecutive"
+    return [n.removeprefix("RGB_MATRIX_") for n in names]
+
+
 def main():
-    values, keycodes = parse_enums(preprocess())
+    source = preprocess()
+    values, keycodes = parse_enums(source)
     keycodes.update(parse_numeric_defines())
     keycodes = {name: value for name, value in keycodes.items() if 0 <= value <= 0xFFFF}
     out = {
         "source": TREES[TREE]["source"],
         "keycodes": dict(sorted(keycodes.items(), key=lambda kv: (kv[1], kv[0]))),
         "aliases": dict(sorted(parse_aliases(keycodes).items())),
+        "rgb_effects": parse_rgb_effects(source, values),
     }
     path = os.path.join(ROOT, "tools", f"keycodes-{TREE}.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
         f.write("\n")
-    print(f"{len(out['keycodes'])} keycodes, {len(out['aliases'])} aliases -> {path}")
+    print(f"{len(out['keycodes'])} keycodes, {len(out['aliases'])} aliases, {len(out['rgb_effects'])} RGB effects -> {path}")
 
 
 if __name__ == "__main__":
