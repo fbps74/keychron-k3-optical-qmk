@@ -1,0 +1,48 @@
+$ scripts/flash.sh stock build/keychron_k3_rgb_optical_ansi_via.bin c49d7531...b072b   (2026-12-04T10:24:03+00:00)
+flashing build/keychron_k3_rgb_optical_ansi_via.bin (c49d7531a57a8dee080abf84b4aab51ad7d074c9f0d4a95452227be3854b072b) to 05ac:024f, offset 0
+Firmware: /tmp/tmp.pxzEWw3QyZ/image.bin (size: 65536 bytes, checksum: 0x4ff5)
+Target device: VID:[0x05ac] PID:[0x024f]
+
+
+Device opened successfully
+Requesting bootloader reboot
+Reboot command sent
+
+
+Chip SN32F24XB identified
+Security level: CS1
+Device initialized: SN32F24XB
+
+[KStarting flash in 5 seconds...
+[KStarting flash in 4 seconds...
+[KStarting flash in 3 seconds...
+[KStarting flash in 2 seconds...
+[KStarting flash in 1 seconds...
+
+
+Flashing now!
+
+
+Setting code security from CS1 to CS0
+
+
+Enabling program mode (offset: 0x0000)
+Programming device (1024 chunks)...
+File checksum: 0x4ff5
+Verifying programming...
+Programming verified successfully
+
+
+Verifying flash checksum (expected: 0x4ff5)
+Getting flash checksum
+Flash checksum: 0x4ff5
+
+
+Checksum verified successfully
+
+
+Rebooting to user mode
+
+
+=== FLASHING COMPLETED SUCCESSFULLY ===
+exit=0

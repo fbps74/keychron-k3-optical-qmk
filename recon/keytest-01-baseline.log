@@ -1,0 +1,19 @@
+$ tools/keytest.py --timeout 240 --blink-caps   (2026-12-04T10:25:51+00:00)
+raw HID /dev/hidraw1, evdev ['/dev/input/event10', '/dev/input/event12', '/dev/input/event11'] (grabbed)
+idle matrix bits (positions without a switch): [(1, 14), (2, 14), (3, 12), (3, 14), (4, 1), (4, 12), (5, 3), (5, 4), (5, 5), (5, 7), (5, 8), (5, 9)]
+caps lock LED blinked 3 times
+        still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+        still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+Traceback (most recent call last):
+  File "/home/user/.t3/projects/keychron/tools/keytest.py", line 138, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/.t3/projects/keychron/tools/keytest.py", line 107, in main
+    for pos in matrix_state(raw) & KEYS:
+               ~~~~~~~~~~~~^^^^^
+  File "/home/user/.t3/projects/keychron/tools/keytest.py", line 69, in matrix_state
+    reply = via(fd, 0x02, 0x03)
+  File "/home/user/.t3/projects/keychron/tools/keytest.py", line 64, in via
+    raise TimeoutError("no VIA reply")
+TimeoutError: no VIA reply
+exit=1

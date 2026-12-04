@@ -10,7 +10,7 @@ else is listed as assumed or open.
 |------|-------|
 | 1. Recon | Done 2026-12-04. |
 | 2. Baseline build | Done 2026-12-04. Reproducible, image checks pass. |
-| 3. First flash | Not started. Nothing has been erased or programmed. Waiting for an explicit go. |
+| 3. First flash | Flashed 2026-12-04 10:24 with go; QMK enumerates. Verification stopped: firmware stopped answering VIA after about 2.5 minutes, see below. |
 
 ## 2026-12-04: recon
 
@@ -244,3 +244,57 @@ Recovery, in order:
 4. Back to stock: `isp` mode with
    `stock/k3-optical-rgb-backlight-update/K3-optical-rgb-ansi-V1.17.stock.bin`.
    Untested, and not byte-identical to the current flash (see ISP probe).
+
+## 2026-12-04: first flash and what followed
+
+### Flash (10:24, with explicit go)
+
+Log: `recon/flash-01-baseline-via.log`. Command as planned:
+`scripts/flash.sh stock build/keychron_k3_rgb_optical_ansi_via.bin c49d7531...b072b`.
+
+- Tool output: CS1 -> CS0, program mode at offset 0x0000, 1024 chunks,
+  "Programming verified successfully", ROM flash checksum 0x4ff5 equal to the
+  file checksum, return to user mode. Exit code 0.
+- 10:24:19 disconnect, 10:24:20 new device 3434:fe04, bcdDevice 0.01,
+  "Keychron" / "K3 RGB". Three HID interfaces: boot keyboard, raw HID
+  (usage page 0xFF60, 32-byte reports), system + consumer control.
+- The stock firmware is gone from the keyboard from this point on.
+
+### VIA raw HID (read-only queries, 10:25)
+
+- Protocol version 0x0009, 4 layers, 16 macros, macro buffer 217 bytes,
+  keycode [layer 0, row 0, col 0] = 0x0029 (Esc).
+- `id_lighting_get_value` is answered with 0xFF (unhandled). RGB matrix
+  cannot be controlled over VIA in this build, matching `"lighting": "none"`
+  in via_ansi.json. Relevant for steps 4 and 5.
+- `id_switch_matrix_state` at idle: exactly the 12 matrix positions that have
+  no key in LAYOUT_75_ansi read as set ([1,14] [2,14] [3,12] [3,14] [4,1]
+  [4,12] [5,3] [5,4] [5,5] [5,7] [5,8] [5,9]) and no real key does. A
+  position without a switch reads "pressed" with the active-high optical
+  sense. This confirms the ANSI matrix map on the hardware: [2,13] has a
+  switch, [3,12] and [4,1] do not.
+
+### Key test: stopped, firmware stopped responding (10:25-10:27)
+
+Tool: `tools/keytest.py` (grabs the evdev nodes, polls the switch matrix over
+VIA at roughly 300 Hz, records evdev key events). Log:
+`recon/keytest-01-baseline.log`.
+
+- 10:25:51 start. Caps LED toggled three times through an EV_LED write (not
+  yet confirmed visually by the user).
+- For more than 60 s the matrix polls were answered and showed no key press.
+- Then a VIA query got no reply within 0.5 s and the tool aborted. No kernel
+  message, no disconnect; the device is still listed as 3434:fe04.
+- Afterwards, read-only: three more VIA queries with a 2 s timeout, no reply.
+  Standard control requests on EP0 (GET_DESCRIPTOR device and string,
+  GET_STATUS) are answered immediately. No evdev events.
+- Reading: USB interrupt handling is alive, the raw HID path (serviced from
+  the main loop) is not. Whether the main loop as a whole is stuck (keys and
+  RGB animation frozen) cannot be seen from the host.
+- Cause unknown. Candidates, none tested: a hang triggered by the first key
+  press, a hang triggered by the sustained raw HID polling, a time-dependent
+  hang independent of both.
+- Nothing further was sent to the keyboard.
+
+Not yet verified: every key, RGB, Mac/Win switch, caps LED (visually),
+Fn+Esc into the bootloader, and 0c45:7040 as the ROM ID after a reset.
