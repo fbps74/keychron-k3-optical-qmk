@@ -696,3 +696,23 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
 - The current page additionally has "Your own shortcut" on the Shortcuts
   tab, visible without selecting a key first. Windows shortcuts now show
   Win/Alt instead of Cmd/Opt. Screenshots in `docs/screenshots/`.
+
+## 2026-12-04: redesign of the configurator (in progress)
+
+- The user wants the look and feel of the NuPhy app (they also own a NuPhy
+  keyboard) and had no screenshots. NuPhyIO 2.0 (https://www.nuphy.io) has a
+  demo mode at `https://drive.nuphy.io/?isDemoMode=true#/demoSelect`; opened
+  in the local headless Chromium with the Air75 V3 ANSI and captured per tab.
+  The captures are reference material in `build/reference/nuphy/` (ignored
+  by git, not ours to redistribute).
+- What is taken over: light grey ground, keyboard as an outline drawing with
+  white keycaps and black contours, black pills for the selected state, a
+  white bottom panel with folder tabs, categories on the left and choices as
+  keycaps, one green signal colour. Not taken over: NuPhy's logo, typeface
+  and icons. Typeface used: Manrope (available in Paper and on Google Fonts).
+- Paper file "K3 Configurator" (in the Projects folder), artboard "Keys",
+  1440 x 900: top bar with connection state, keyboard with a selected key,
+  layer pills, selected-key card, bottom panel with tabs, categories, basic
+  keys and the own-shortcut builder. Export: `docs/design/paper-keys.jpg`.
+- Not designed yet: Shortcuts, Macros, Lighting (with colour per key),
+  Backup, the not-connected state. The page in `web/` still has the old look.
