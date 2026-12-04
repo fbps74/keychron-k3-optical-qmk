@@ -8,22 +8,35 @@ else is listed as assumed or open.
 
 | Step | State |
 |------|-------|
-| 1. Recon | Static part done 2026-12-04. Device part blocked: keyboard not enumerating. |
+| 1. Recon | Done 2026-12-04, except the ISP-mode queries (need the udev rule and a go). |
 | 2. Baseline build | Not started |
 | 3. First flash | Not started. No write of any kind has been sent to the device. |
 
 ## 2026-12-04: recon
 
-### Device (blocked)
+### Device (stock firmware, read-only via sysfs)
 
-- `lsusb`, `lsusb -t`, `/proc/bus/input/devices`, `/dev/hidraw*`: no keyboard,
-  no HID device at all. No 3434:*, 05ac:*, 0c45:* in sysfs.
-- `journalctl -k`: last USB attach event on this machine is 2026-11-30
-  (Espressif JTAG). No attach attempt and no descriptor errors since, so the
-  keyboard is not signalling on D+/D- at all. Candidates: side switch not on
-  "Cable", charge-only cable, or plugged into a different machine.
-- Consequently not done yet: stock VID/PID and descriptors from the device,
-  `sonixflasher -i`, udev rule test.
+Raw capture: `recon/stock-usb-descriptors.txt`.
+
+- Attached 09:49:13 on port 1-7 (the first `lsusb` of this session ran just
+  before that and did not see it).
+- 05ac:024f, bcdDevice 1.17, manufacturer "Keychron", product "Keychron K3",
+  no serial. Full speed, bus powered, 100 mA, remote wakeup.
+- Interface 0: boot keyboard, EP 0x81 IN 16 bytes. Its report descriptor ends
+  in a 64-byte feature report without report ID. That is the channel
+  SonixFlasherC uses for `-r` (SET_REPORT feature, ID 0, 64 bytes, interface
+  0).
+- Interface 1: report IDs 1-6 (NKRO bitmap, system control, consumer, mouse,
+  vendor page 0xFFFF), EP 0x82 IN 16 bytes.
+- Kernel binds `hid-apple` because of the spoofed ID. Event nodes event10
+  (interface 0) and event11 (interface 1) at capture time.
+- The device descriptor, configuration descriptor and both HID report
+  descriptors occur byte for byte in the extracted V1.17 image (offsets
+  0x77da, 0x7981, 0x77ec, 0x7845). In the V1.10 image the device descriptor
+  differs (bcdDevice). So the keyboard runs stock V1.17.
+- Not done yet: anything that needs the device opened (`sonixflasher -i`,
+  `-r hfd`). `/dev/bus/usb/001/080` and the hidraw nodes are root-only until
+  the udev rule is installed; the sudo request timed out.
 
 ### Host
 
@@ -87,13 +100,17 @@ Built without root by `scripts/build-flasher.sh` (libusb backend).
    - The Keychron V1.10 macOS updater carries `ISPCheckSumDic = {enable: 1,
      data: AA 42 89 5A FF 71 62 CC}`, byte for byte the `hfd` magic. So the
      vendor tool uses this sequence against 05ac:024f.
-   - How the vendor tool transports it (report type, interface) was not
-     traced. Not tested on the device. Likely to work, not confirmed.
-4. Stock USB IDs: 05ac:024f (a spoofed Apple ID).
-   - `ISPDeviceInfo` in the macOS updater plist, the config strings
-     `05AC024F` / `SN32F24xB` in the Windows updater, and the USB device
-     descriptor inside the extracted images all agree.
-   - Not yet observed on the device.
+   - Both magic words are adjacent literals in the stock images (V1.17:
+     0x1610 / 0x1614, V1.10: 0x15dc / 0x15e0). The sonix/evision magic does
+     not occur. The boot ROM entry 0x1FFF0301 is a literal at 0x158 in both,
+     the same address QMK jumps to.
+   - Interface 0 of the running keyboard exposes the 64-byte feature report
+     without report ID that the flasher writes to.
+   - The handler code was not disassembled and the command was not sent.
+     Expected to work, not confirmed on the device.
+4. Stock USB IDs: 05ac:024f (a spoofed Apple ID). Device-verified, see above.
+   - Also matches `ISPDeviceInfo` in the macOS updater plist and the config
+     strings `05AC024F` / `SN32F24xB` in the Windows updater.
 
 ### Chip family
 
@@ -127,11 +144,11 @@ firmware applies to version 1 and version 2.
   encrypted. The key is the first 16 bytes at `[ISPToken UTF8String]` and
   `ISPToken` is the empty string, so the key is whatever follows that
   terminator in memory. An all-zero key does not decrypt it. Not pursued.
-- Use: `lsusb -v` bcdDevice tells which stock version the keyboard runs. If
-  `sonixflasher -i` in ISP mode then reports the checksum of the matching
-  image, that image is a byte-exact copy of what is on the keyboard and
-  flashing it back at offset 0 is the revert path. A revert has not been
-  tested.
+- The keyboard runs V1.17 (bcdDevice and descriptors, see above). If
+  `sonixflasher -i` in ISP mode reports checksum 0x4d10, the V1.17 image is a
+  byte-exact copy of what is on the keyboard and flashing it back at offset 0
+  is the revert path. That assumes the boot ROM sums the full 64 KiB the same
+  way the flasher does. A revert has not been tested.
 
 ### Target sources
 
@@ -157,10 +174,7 @@ firmware applies to version 1 and version 2.
 
 ## Planned commands (nothing here has been run against the device)
 
-Read-only identification once the keyboard enumerates:
-
-    lsusb -v -d 05ac:024f
-    sudo usbhid-dump -d 05ac:024f -e descriptor
+Prerequisite: install `udev/70-keychron-k3.rules` (commands in the file).
 
 Entering ISP changes device state until replug or `-u`. Needs an explicit go:
 
