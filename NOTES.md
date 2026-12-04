@@ -13,6 +13,7 @@ else is listed as assumed or open.
 | 3. First flash | Done 2026-12-04. Patched image 0dd14c9c is on the keyboard and verified (keys, RGB, caps LED, Mac/Win switch, Fn+Esc, ROM round trip, VIA under load). Open: bootmagic. |
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
+| 6. Port to sn32_develop | Brought forward on the user's request (2026-12-04). Port built and checked offline; not flashed yet. |
 
 ## 2026-12-04: recon
 
@@ -454,3 +455,67 @@ MACRO00 = 0x5F12, RESET = 0x5C00).
   EEPROM byte costs a flash page erase (`apply` therefore writes differences
   only).
 - usevia.app on the Mac with `via_ansi.json` has not been tried.
+
+## 2026-12-04: port to sn32_develop (step 6, brought forward)
+
+The user wants macros with a web interface, shortcuts and later per-key RGB,
+and chose the newer branch as the base. Comparison of the two trees: develop
+speaks VIA protocol 0x000D (macro delays, RGB matrix channel) where master
+speaks 0x0009, and its SN32 USB driver no longer has the blanket flag clear.
+
+### What the port consists of
+
+`overlay/qmk_sn32_develop/keyboards/keychron/k3/rgb/v2/`:
+- `optical_ansi/keyboard.json`: derived from `v2/optical_iso/keyboard.json`
+  (same pins, features, animations list) with PID 0xFE04, LAYOUT_75_ansi and
+  84 LEDs. LED 16 has y=13; the ISO file has y=0 there, which looks like a
+  typo upstream.
+- `optical_ansi/config.h` (LED count 84), `readme.md`.
+- `optical_ansi/keymaps/default/keymap.c`: layer order as in the ISO port
+  (MAC_BASE 0, MAC_FN 1, WIN_BASE 2, WIN_FN 3; media keys on the Mac F row,
+  F keys on Fn). Differences from the ISO keymap: ANSI keys, Option/Command
+  in Mac order on the Mac layer (as on sn32_master), KC_MCTL / KC_LPAD
+  instead of raw 0xC1 / 0xC2, Mac snip is Shift+Cmd+4.
+- `optical_ansi/keymaps/via/`: includes the default keymap, `VIA_ENABLE = yes`.
+- `via_json/k3_ansi.json`: VIA v3 definition for usevia.app (untested).
+
+`scripts/build-firmware.sh <master|develop> [keymap]` now handles both
+trees: per-tree venv (`requirements-<tree>.lock`), overlay copy and
+`patches/<tree>/`. The master patch moved to `patches/master/`.
+
+### Offline checks
+
+- Builds with the same toolchain (GCC 10.3), no compiler or linker warnings.
+  Reproducible: `develop via` gave sha256
+  `3d3f13ace7ff64bbc6dc0383a071eb9787a6c3cc532250abacab5db743b76bd9` three
+  times, ISP checksum 0xa4b3. (`develop default`: f9d1513b...)
+- Regression: `master via` still gives 0dd14c9c (the image on the keyboard)
+  and `PATCHES=no master via` still gives c49d7531, both from a venv rebuilt
+  out of `requirements-master.lock`.
+- Image: 65536 bytes, vectors at 0x0, SP 0x20000300, reset 0x191, code and
+  data end at 0xB496, 0xAAAA5555 at 0xFFFC, descriptor 3434:fe04 with
+  bcdDevice 0x0100, ROM entry literal 0x1FFF0301 present.
+- RAM is tight: 768 + 1536 stack, 1900 data, 3396 bss, 588 heap of 8192.
+- The generated `g_led_config` (matrix-to-LED map, LED positions, flags) is
+  identical, value for value, to the one in the sn32_master optical_ansi
+  target that was verified on the keyboard. Matrix positions in the layout
+  are exactly the 84 that the hardware measurement showed.
+- Pins match the verified master target: matrix rows and columns, LED row
+  pins, caps LED D4 active high, `MATRIX_INPUT_PRESSED_STATE 1` (optical).
+  DIP switch pins are listed as D5, D6 with the OS switch at index 1, which
+  is the same pin (D6) that master uses at index 0.
+- EEPROM: wear leveling on embedded flash, 2048 bytes of backing store at
+  the end of flash with the last 64-byte page (boot flag) left out, 1024
+  logical bytes. No overlap with code. The 64 KiB image zero-fills that
+  area, as on every SonixQMK develop flash for this MCU; the first boot has
+  to consolidate it. Not verified on hardware.
+
+### Risks of flashing it
+
+- This exact image has never run on hardware. If it does not boot or does
+  not enumerate, Fn+Esc is not available either. Bootmagic did not work on
+  master and is unknown on develop. The BOOT pad is then the only way back
+  into the ROM, and that path has not been tried on this keyboard.
+- The LED driver differs from master (hardware PWM variant, board
+  `SN_SN32F240B_PWM`), on the same pins as the optical ISO port.
+- VIA settings are reset (nothing custom is stored at the moment).
