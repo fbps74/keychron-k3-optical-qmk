@@ -8,9 +8,9 @@ else is listed as assumed or open.
 
 | Step | State |
 |------|-------|
-| 1. Recon | Done 2026-12-04, except the ISP-mode queries (need the udev rule and a go). |
-| 2. Baseline build | Not started |
-| 3. First flash | Not started. No write of any kind has been sent to the device. |
+| 1. Recon | Done 2026-12-04. |
+| 2. Baseline build | Done 2026-12-04. Reproducible, image checks pass. |
+| 3. First flash | Not started. Nothing has been erased or programmed. Waiting for an explicit go. |
 
 ## 2026-12-04: recon
 
@@ -34,9 +34,8 @@ Raw capture: `recon/stock-usb-descriptors.txt`.
   descriptors occur byte for byte in the extracted V1.17 image (offsets
   0x77da, 0x7981, 0x77ec, 0x7845). In the V1.10 image the device descriptor
   differs (bcdDevice). So the keyboard runs stock V1.17.
-- Not done yet: anything that needs the device opened (`sonixflasher -i`,
-  `-r hfd`). `/dev/bus/usb/001/080` and the hidraw nodes are root-only until
-  the udev rule is installed; the sudo request timed out.
+- `udev/70-keychron-k3.rules` installed 10:14; usb, hidraw and event nodes
+  are `root:plugdev 0660` (checked with `ls -la`).
 
 ### Host
 
@@ -63,10 +62,10 @@ Built without root by `scripts/build-flasher.sh` (libusb backend).
   Only meaningful against 0c45:7040; against running keyboard firmware it
   would send ISP frames to whatever interface 0 is.
 - `-r hfd`: sends `AA 42 89 5A FF 71 62 CC` (u32 LE 0x5A8942AA, 0xCC6271FF)
-  as a feature report to interface 0 of the given VID/PID. After that the
-  tool keeps using the same handle, which is gone once the keyboard
-  re-enumerates as 0c45:7040. So entering ISP and talking to ISP are two
-  separate invocations. `-r` takes its type as the next argv word.
+  as a feature report to interface 0 of the given VID/PID, then keeps using
+  the same handle for the ISP commands. `-r` takes its type as the next argv
+  word. (My first reading, that the handle would go stale, was wrong for this
+  firmware: see the ISP probe below.)
 - Flash path for SN32F24xB: no erase command (skipped for 24xB and 26x);
   sets code security to CS0 if the chip reports another level; command 0x05
   with offset and chunk count; 64-byte chunks; with offset 0 the device
@@ -106,8 +105,7 @@ Built without root by `scripts/build-flasher.sh` (libusb backend).
      the same address QMK jumps to.
    - Interface 0 of the running keyboard exposes the 64-byte feature report
      without report ID that the flasher writes to.
-   - The handler code was not disassembled and the command was not sent.
-     Expected to work, not confirmed on the device.
+   - Device-verified 2026-12-04: it works, see the ISP probe below.
 4. Stock USB IDs: 05ac:024f (a spoofed Apple ID). Device-verified, see above.
    - Also matches `ISPDeviceInfo` in the macOS updater plist and the config
      strings `05AC024F` / `SN32F24xB` in the Windows updater.
@@ -117,8 +115,9 @@ Built without root by `scripts/build-flasher.sh` (libusb backend).
 - QMK target: `MCU = SN32F248BF` (keyboards/keychron/k3/rgb/rules.mk).
 - Vendor updater: `ISPChipName = SN32F24xB`, firmware file name
   `SN32F240B_32(1).hex`.
-- The HFD2201KBA marking is unverified. The ISP version reply (`-i`) is the
-  check that counts: family 32, chip version 3 (SN32F24xB), else stop.
+- The HFD2201KBA marking is unverified (case not opened).
+- Device-verified 2026-12-04: the boot ROM reports family 32, chip version 3,
+  which SonixFlasherC maps to SN32F24xB (64 KiB, 1024 pages).
 
 ### Stock firmware
 
@@ -144,11 +143,75 @@ firmware applies to version 1 and version 2.
   encrypted. The key is the first 16 bytes at `[ISPToken UTF8String]` and
   `ISPToken` is the empty string, so the key is whatever follows that
   terminator in memory. An all-zero key does not decrypt it. Not pursued.
-- The keyboard runs V1.17 (bcdDevice and descriptors, see above). If
-  `sonixflasher -i` in ISP mode reports checksum 0x4d10, the V1.17 image is a
-  byte-exact copy of what is on the keyboard and flashing it back at offset 0
-  is the revert path. That assumes the boot ROM sums the full 64 KiB the same
-  way the flasher does. A revert has not been tested.
+- The keyboard runs V1.17 (bcdDevice and descriptors, see above), but the
+  boot ROM reports flash checksum 0x4611 where the published V1.17 image sums
+  to 0x4d10. See the ISP probe below. The published image is therefore the
+  best available revert image, not a verified copy of this keyboard's flash.
+  A revert has not been tested.
+
+### ISP probe on the device (2026-12-04 10:14, with go)
+
+Log: `recon/isp-probe-01-reboot-hfd.log`. One invocation:
+`sonixflasher -v 05ac/024f -r hfd -i -d`. Sent: the hfd magic, ISP command
+0x01 (version) and 0x06 (checksum). Nothing was erased or programmed.
+
+- `-r hfd` works. The keyboard does not re-enumerate: same bus address, still
+  05ac:024f in sysfs, no bus reset in the kernel log. It answers the ISP
+  protocol on that handle straight away. When the kernel re-probed interface
+  0 afterwards it got a different report descriptor (64-byte input plus
+  64-byte feature report), and the keyboard stopped typing. Interpretation,
+  not verified: the stock firmware jumps to the boot ROM (0x1FFF0301) with
+  USB left up, and the host keeps its cached device descriptor.
+- Version reply `01 aa 55 00 fa fa fa fa 20 03 00 00 00 00 5a 5a`: family 32,
+  chip 3 (SN32F24xB), code security 0x5A5A = CS1.
+- Checksum reply: 0x4611. Published V1.17 image: 0x4d10 (V1.10: 0x4b13).
+  Tried offline without a match: prefix and suffix sums, byte sum, all-zero
+  pages counted as erased. Not explained. Candidates: settings or per-unit
+  data stored in flash, a factory build that differs from the published one,
+  or a ROM checksum that behaves differently under CS1.
+- CS1 has two consequences. The flasher sets CS0 before programming; what
+  the ROM does to the flash contents at that moment is not documented in the
+  tool. And there is no way to read the current contents out first. The first
+  flash is therefore a one-way step for whatever differs from the published
+  image.
+- Leaving ISP: `-u` was not sent (it would have gone to another ID than
+  agreed). Unplugging and replugging at 10:18 brought the stock firmware back
+  with its normal descriptors. Device-verified.
+- USB ID per entry path. From stock via hfd magic: 05ac:024f (verified).
+  After a reset into the ROM (QK_BOOT, bootmagic, BOOT pad): 0c45:7040
+  according to the flasher table and QMK; not yet seen on this keyboard.
+
+### Baseline build (2026-12-04)
+
+`scripts/build-firmware.sh via` builds `keychron/k3/rgb/optical_ansi:via`
+from the unmodified sn32_master tree. Inputs are pinned in `upstream.lock`,
+`toolchain.lock` (Arm GNU Toolchain 10.3-2021.10) and `requirements.lock`
+(Python 3.11, qmk 1.1.2, milc 1.8.0; milc 2.x breaks this qmk CLI).
+`SKIP_VERSION=yes` keeps date and git hash out of the image.
+
+- Two clean builds gave the same image:
+  sha256 `c49d7531a57a8dee080abf84b4aab51ad7d074c9f0d4a95452227be3854b072b`,
+  ISP checksum 0x4ff5.
+- No compiler or linker warnings in the build log.
+- 65536 bytes. `.vectors` at 0x0, initial SP 0x20000400, reset 0x191, all 47
+  used vectors are Thumb addresses in flash. Code and data end at 0xC780
+  (51072 bytes). 0xAAAA5555 at 0xFFFC from the `.flag` section, same value
+  and place as in the stock images. The gap is zero-filled.
+- RAM: 3072 stack + 1148 data + 1688 bss, 2280 heap, of 8192.
+- Optical target: `cflags.txt` has `-DOPTICAL_MATRIX` and
+  `-DKEYBOARD_keychron_k3_rgb_optical_ansi`; the define sets
+  `PRESSED_KEY_PIN_STATE 1` in `drivers/led/sn32/matrix_sn32f24xx.c`.
+  Device descriptor in the image: 3434:fe04, bcdDevice 0x0001, strings
+  "Keychron" / "K3 RGB".
+- Bootloader entry: literal 0x1FFF0301 present (`bootloader_jump` sets a RAM
+  magic and resets; the reset path jumps to the ROM before USB starts).
+  `BOOTMAGIC_ENABLE = yes`, so holding Esc (matrix 0,0) while plugging in is
+  a second way in that does not depend on the keymap.
+- Emulated EEPROM: 23 pages of 64 bytes at 0xFA00-0xFFBF (1471 usable
+  bytes); the last page with the flag is guarded. No overlap with code. Every
+  flash of a 64 KiB image overwrites it, so VIA settings reset on each flash.
+- Not defined in the baseline: `NO_USB_STARTUP_CHECK`. Only relevant if
+  enumeration on plug-in turns out unreliable.
 
 ### Target sources
 
@@ -161,24 +224,23 @@ firmware applies to version 1 and version 2.
   as `D5, D6` there and `D6, D5` on sn32_master: the order is swapped, which
   matters for the Mac/Win mapping in step 6.
 
-### Open points for step 2
+## First flash (step 3): plan, not executed
 
-- `SN32F240B.ld` places a `.flag` section at 0xFFFC. Check that the built
-  `.bin` is 64 KiB and carries 0xAAAA5555 there, as the stock images do. The
-  meaning of that flag to the boot ROM (probably "valid user code") is an
-  assumption.
-- Where QMK keeps its emulated EEPROM (VIA keymaps, macros) in the 64 KiB,
-  and that it does not collide with the flag word.
-- Build environment: Docker needs root or docker group membership here. A
-  pinned Arm GNU toolchain tarball plus a Python venv works without root.
+    scripts/flash.sh stock build/keychron_k3_rgb_optical_ansi_via.bin \
+        c49d7531a57a8dee080abf84b4aab51ad7d074c9f0d4a95452227be3854b072b
 
-## Planned commands (nothing here has been run against the device)
+which runs `sonixflasher -v 05ac/024f -r hfd -f <temp copy>` (offset 0).
+Sequence in the tool: hfd magic, version query, 5 s countdown, set CS0,
+program 1024 chunks at offset 0, compare checksum (expect 0x4ff5), return to
+user mode. Expected result: the keyboard enumerates as 3434:fe04.
 
-Prerequisite: install `udev/70-keychron-k3.rules` (commands in the file).
-
-Entering ISP changes device state until replug or `-u`. Needs an explicit go:
-
-    third_party/SonixFlasherC/sonixflasher -v 05ac/024f -r hfd -i   # expected to end in an error after the reboot request
-    third_party/SonixFlasherC/sonixflasher -c                       # expect SN32F24XB 0c45:7040
-    third_party/SonixFlasherC/sonixflasher -v 0c45/7040 -i          # chip family, CS level, flash checksum
-    third_party/SonixFlasherC/sonixflasher -v 0c45/7040 -u          # back to stock firmware
+Recovery, in order:
+1. Flash aborts or the checksum differs: the ROM keeps running. Repeat with
+   `stock` mode if the device is still 05ac:024f, with `isp` mode if it has
+   come back as 0c45:7040.
+2. QMK runs: Fn+Esc, or Esc held while plugging in, then `isp` mode.
+3. QMK does not start or has no USB: BOOT pad to GND while plugging in, then
+   `isp` mode. Reported by others for this board, not verified here.
+4. Back to stock: `isp` mode with
+   `stock/k3-optical-rgb-backlight-update/K3-optical-rgb-ansi-V1.17.stock.bin`.
+   Untested, and not byte-identical to the current flash (see ISP probe).
