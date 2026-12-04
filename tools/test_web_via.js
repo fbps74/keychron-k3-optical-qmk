@@ -148,6 +148,55 @@ async function main() {
   assert.deepStrictEqual(await via.rgbGet(), rgb);
   console.log(`device: rgb ${JSON.stringify(rgb)}`);
 
+  // Per-key colour profiles, when the firmware has them.
+  const info = await via.perkeyInfo();
+  if (!info) {
+    console.log("device: no per-key colours in this firmware");
+  } else {
+    assert.deepStrictEqual([info.profiles, info.colors, info.leds], [2, 16, 84]);
+    const startProfile = info.active;
+    const wasEnabled = await via.perkeyEnabled();
+    const effectBefore = (await via.rgbGet()).effect;
+    await via.perkeySelect(0);
+    const palette = await via.perkeyPalette(info.colors);
+    const keys = await via.perkeyKeys(info.leds);
+    assert.strictEqual(keys.length, 84);
+    const lit = keys.map((v, led) => (v ? led : -1)).filter((led) => led >= 0);
+    console.log(`device: per-key profile 1: palette[1] = ${palette[1]}, lit LEDs ${lit.join(",")}`);
+
+    // Edit the working copy and read it back.
+    await via.perkeySetColor(5, 1, 2, 3);
+    await via.perkeySetKeys(0, Array.from({ length: 84 }, (_, i) => i % 16));
+    assert.deepStrictEqual((await via.perkeyPalette(info.colors))[5], [1, 2, 3]);
+    assert.deepStrictEqual(await via.perkeyKeys(info.leds), Array.from({ length: 84 }, (_, i) => i % 16));
+    // Not saved: selecting the profile again brings the stored one back.
+    await via.perkeySelect(0);
+    assert.deepStrictEqual(await via.perkeyPalette(info.colors), palette);
+    assert.deepStrictEqual(await via.perkeyKeys(info.leds), keys);
+
+    // Save survives a profile switch; then put the original back.
+    await via.perkeySetKeys(83, [7]);
+    await via.perkeySave();
+    await via.perkeySelect(1);
+    assert.strictEqual((await via.perkeyInfo()).active, 1);
+    await via.perkeySelect(0);
+    assert.strictEqual((await via.perkeyKeys(info.leds))[83], 7);
+    await via.perkeySetKeys(0, keys);
+    await via.perkeySave();
+    await via.perkeySelect(0);
+    assert.deepStrictEqual(await via.perkeyKeys(info.leds), keys);
+
+    // Enable switches the RGB matrix effect, disable switches it back.
+    await via.perkeySetEnabled(true);
+    assert.strictEqual((await via.rgbGet()).effect, info.mode);
+    await via.perkeySetEnabled(false);
+    assert.notStrictEqual((await via.rgbGet()).effect, info.mode);
+    if (wasEnabled) await via.perkeySetEnabled(true);
+    else await via.rgbSet("effect", effectBefore);
+    await via.perkeySelect(startProfile);
+    console.log("device: per-key edit, reload, save, profile switch and enable/disable ok");
+  }
+
   // A burst of queued commands keeps its order.
   const uptimes = await Promise.all(Array.from({ length: 200 }, () => via.uptime()));
   assert.ok(uptimes.every((t, i) => i === 0 || t >= uptimes[i - 1]));

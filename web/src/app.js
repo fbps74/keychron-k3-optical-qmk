@@ -14,6 +14,7 @@ const state = {
   macros: [], // text per slot
   macroInfo: { count: 0, size: 0 },
   rgb: null,
+  perkey: null, // {info, palette, keys, brush} when the firmware has per-key colours
 };
 
 // --- legends -------------------------------------------------------------
@@ -28,6 +29,7 @@ const LEGENDS = {
   KC_BRID: "Bri-", KC_BRIU: "Bri+", KC_MCTL: "Mission", KC_LPAD: "Launch", QK_BOOT: "Boot",
   RM_TOGG: "RGB on/off", RM_NEXT: "RGB next", RM_PREV: "RGB prev", RM_VALU: "RGB +", RM_VALD: "RGB -",
   RM_HUEU: "Hue +", RM_HUED: "Hue -", RM_SATU: "Sat +", RM_SATD: "Sat -", RM_SPDU: "Speed +", RM_SPDD: "Speed -",
+  PK_TOGG: "Per-key on/off", PK_NEXT: "Per-key profile",
 };
 const MOD_SYMBOLS = [[0x01, "Ctrl"], [0x02, "Shift"], [0x04, "Opt"], [0x08, "Cmd"]];
 
@@ -97,6 +99,7 @@ async function loadAll() {
   const buffer = await via.readMacros();
   state.macros = K3Via.splitMacros(buffer, state.macroInfo.count).map((m) => K3Via.decodeMacro(m, kc));
   state.rgb = await via.rgbGet();
+  await loadPerkey();
   renderKeyboard();
   renderAssign();
   renderMacros();
@@ -174,7 +177,8 @@ const KEY_GROUPS = [
   ["Function keys", Array.from({ length: 12 }, (_, i) => `KC_F${i + 1}`)],
   ["Modifiers", ["KC_LCTL", "KC_LSFT", "KC_LALT", "KC_LGUI", "KC_RCTL", "KC_RSFT", "KC_RALT", "KC_RGUI"]],
   ["Media and system", ["KC_MPRV", "KC_MPLY", "KC_MNXT", "KC_MUTE", "KC_VOLD", "KC_VOLU", "KC_BRID", "KC_BRIU", "KC_MCTL", "KC_LPAD"]],
-  ["Lighting", ["RM_TOGG", "RM_NEXT", "RM_PREV", "RM_VALU", "RM_VALD", "RM_HUEU", "RM_HUED", "RM_SATU", "RM_SATD", "RM_SPDU", "RM_SPDD"]],
+  ["Lighting", ["RM_TOGG", "RM_NEXT", "RM_PREV", "RM_VALU", "RM_VALD", "RM_HUEU", "RM_HUED", "RM_SATU", "RM_SATD", "RM_SPDU", "RM_SPDD",
+    ...["PK_TOGG", "PK_NEXT"].filter((name) => kc.value.has(name))]],
   ["Layers", ["MO(1)", "MO(3)", "TG(1)", "TG(3)", "TO(0)", "TO(2)"]],
   ["Special", ["KC_TRNS", "KC_NO", "QK_BOOT"]],
 ];
@@ -318,7 +322,116 @@ async function rgbChanged(name) {
     } else {
       state.rgb[name] = Number($("rgb-" + name).value);
       await via.rgbSet(name, state.rgb[name]);
+      if (name === "effect" && state.perkey) $("perkey-enabled").checked = state.rgb.effect === state.perkey.info.mode;
     }
+  });
+}
+
+// --- per-key colours (lighting tab) --------------------------------------
+const hex = ([r, g, b]) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+const unhex = (text) => [1, 3, 5].map((i) => parseInt(text.slice(i, i + 2), 16));
+
+async function loadPerkey() {
+  const via = state.via;
+  const info = await via.perkeyInfo();
+  $("perkey").hidden = !info;
+  if (!info) {
+    state.perkey = null;
+    return;
+  }
+  state.perkey = {
+    info,
+    palette: await via.perkeyPalette(info.colors),
+    keys: await via.perkeyKeys(info.leds),
+    brush: state.perkey ? state.perkey.brush : 1,
+  };
+  $("perkey-enabled").checked = await via.perkeyEnabled();
+  renderPerkey();
+}
+
+function renderPerkey() {
+  const pk = state.perkey;
+  if (!pk) return;
+  const profile = $("perkey-profile");
+  profile.replaceChildren(...Array.from({ length: pk.info.profiles }, (_, i) =>
+    el("option", { value: i, textContent: String(i + 1) })));
+  profile.value = pk.info.active;
+  $("perkey-palette").replaceChildren(...pk.palette.map((color, index) => {
+    const swatch = el("button", {
+      className: index === pk.brush ? "selected" : "",
+      title: `Palette ${index}: ${hex(color)}`,
+      onclick: () => {
+        pk.brush = index;
+        renderPerkey();
+      },
+    });
+    swatch.style.background = hex(color);
+    return swatch;
+  }));
+  $("perkey-color").value = hex(pk.palette[pk.brush]);
+  $("perkey-keyboard").replaceChildren(...K3Via.LAYOUT.map(([row, col, x, w], led) => {
+    const key = el("div", {
+      className: "key",
+      textContent: state.keymap ? legend(state.keymap[0][row][col]) : "",
+      onmousedown: (event) => {
+        event.preventDefault();
+        paint(led);
+      },
+      onmouseenter: (event) => {
+        if (event.buttons & 1) paint(led);
+      },
+    });
+    key.style.left = `calc(${x} * var(--u))`;
+    key.style.top = `calc(${row} * var(--u))`;
+    key.style.width = `calc(${w} * var(--u) - 4px)`;
+    key.style.background = hex(pk.palette[pk.keys[led]]);
+    key.style.borderRadius = "6px";
+    key.style.border = "1px solid var(--line)";
+    return key;
+  }));
+}
+
+async function paint(led) {
+  const pk = state.perkey;
+  if (pk.keys[led] === pk.brush) return;
+  pk.keys[led] = pk.brush;
+  renderPerkey();
+  await guarded(() => state.via.perkeySetKeys(led, [pk.brush]));
+}
+
+async function perkeyFill(keys) {
+  const pk = state.perkey;
+  pk.keys = keys;
+  renderPerkey();
+  await guarded(() => state.via.perkeySetKeys(0, keys));
+}
+
+function initPerkey() {
+  $("perkey-enabled").onchange = (event) => guarded(async () => {
+    await state.via.perkeySetEnabled(event.target.checked);
+    state.rgb = await state.via.rgbGet();
+    renderLighting();
+  });
+  $("perkey-profile").onchange = (event) => guarded(async () => {
+    await state.via.perkeySelect(Number(event.target.value));
+    await loadPerkey();
+  });
+  $("perkey-color").oninput = (event) => guarded(async () => {
+    const pk = state.perkey;
+    pk.palette[pk.brush] = unhex(event.target.value);
+    renderPerkey();
+    await state.via.perkeySetColor(pk.brush, ...pk.palette[pk.brush]);
+  });
+  $("perkey-fill").onclick = () => perkeyFill(Array(state.perkey.info.leds).fill(state.perkey.brush));
+  $("perkey-game").onclick = () => {
+    // W A S D and all four arrows in the selected colour, everything else palette entry 0.
+    const lit = [[2, 2], [3, 1], [3, 2], [3, 3], [4, 14], [5, 13], [5, 14], [5, 15]];
+    perkeyFill(K3Via.LAYOUT.map(([row, col]) =>
+      lit.some(([r, c]) => r === row && c === col) ? state.perkey.brush : 0));
+  };
+  $("perkey-save").onclick = () => guarded(async () => {
+    await state.via.perkeySave();
+    toast(`Profile ${state.perkey.info.active + 1} saved.`);
   });
 }
 
@@ -394,6 +507,7 @@ function init() {
   for (const name of ["brightness", "speed", "hue", "sat", "effect"]) {
     $("rgb-" + name).addEventListener("input", () => rgbChanged(name));
   }
+  initPerkey();
   $("rgb-save").onclick = () => guarded(async () => {
     await state.via.rgbSave();
     toast("Lighting saved as the default.");

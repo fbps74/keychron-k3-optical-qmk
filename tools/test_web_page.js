@@ -62,7 +62,7 @@ function fakeHid(window) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check, what) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 160; i++) { // 8 s: one write may wait for an EEPROM consolidation
     if (check()) return;
     await sleep(50);
   }
@@ -153,12 +153,51 @@ async function main() {
   console.log(`macros: invalid text flagged; M14 restored, ${$("macro-usage").textContent}`);
 
   // Lighting tab: controls are filled; setting the current brightness is a no-op write.
-  assert.strictEqual($("rgb-effect").options.length, 23);
+  const table = JSON.parse(fs.readFileSync(path.join(root, "tools", "keycodes-develop.json")));
+  assert.strictEqual($("rgb-effect").options.length, table.rgb_effects.length);
   const brightness = $("rgb-brightness").value;
   $("rgb-brightness").dispatchEvent(new window.Event("input"));
   await sleep(200);
   console.log(`lighting: effect "${$("rgb-effect").selectedOptions[0].textContent}", brightness ${brightness}, ` +
     `speed ${$("rgb-speed").value}, hue ${$("rgb-hue").value}, sat ${$("rgb-sat").value}`);
+
+  // Per-key colours, when the firmware has them. Nothing is saved: loading
+  // the profile again at the end drops the changes.
+  if ($("perkey").hidden) {
+    console.log("per-key: section hidden, this firmware has no per-key colours");
+  } else {
+    const pkKeys = () => Array.from(doc.querySelectorAll("#perkey-keyboard .key"));
+    const swatches = () => Array.from(doc.querySelectorAll("#perkey-palette button"));
+    assert.strictEqual(pkKeys().length, 84);
+    assert.strictEqual(swatches().length, 16);
+    const effectBefore = $("rgb-effect").value;
+    const wasEnabled = $("perkey-enabled").checked;
+    if (!wasEnabled) {
+      $("perkey-enabled").checked = true;
+      $("perkey-enabled").dispatchEvent(new window.Event("change"));
+      await until(() => $("rgb-effect").selectedOptions[0].textContent === "custom per key", "per-key effect");
+    }
+    swatches()[4].click(); // brush = palette entry 4
+    const before = pkKeys()[0].style.background;
+    pkKeys()[0].dispatchEvent(new window.MouseEvent("mousedown", { buttons: 1, bubbles: true, cancelable: true }));
+    await until(() => pkKeys()[0].style.background === swatches()[4].style.background, "painted key");
+    $("perkey-color").value = "#123456";
+    $("perkey-color").dispatchEvent(new window.Event("input"));
+    await until(() => swatches()[4].title.endsWith("#123456"), "palette edit");
+    $("perkey-game").click();
+    await sleep(300);
+    const lit = pkKeys().filter((k) => k.style.background === swatches()[4].style.background).length;
+    assert.strictEqual(lit, 8);
+    console.log(`per-key: painted Esc (${before} -> ${pkKeys()[0].style.background}), palette 4 -> #123456, preset lights ${lit} keys`);
+    $("perkey-profile").dispatchEvent(new window.Event("change")); // reload the stored profile
+    await until(() => !swatches()[4].title.endsWith("#123456"), "profile reload");
+    if (!wasEnabled) {
+      $("perkey-enabled").checked = false;
+      $("perkey-enabled").dispatchEvent(new window.Event("change"));
+      await until(() => $("rgb-effect").value === effectBefore, "effect restored");
+    }
+    console.log(`per-key: unsaved changes dropped on reload, effect back to "${$("rgb-effect").selectedOptions[0].textContent}"`);
+  }
 
   assert.deepStrictEqual(errors, []);
   console.log("page: no script errors");

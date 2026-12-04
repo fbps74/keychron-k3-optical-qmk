@@ -9,6 +9,9 @@ const VIA_PROTOCOL = 0x000d;
 const ROWS = 6;
 const COLS = 16;
 const CHUNK = 28; // payload bytes per buffer command
+// A write that makes the firmware consolidate its emulated EEPROM is answered
+// only after the flash erase, measured at 1.8 s on this keyboard.
+const REPLY_TIMEOUT_MS = 5000;
 const LAYER_NAMES = ["Mac", "Mac Fn", "Win", "Win Fn"];
 
 // Physical layout (LAYOUT_75_ansi): [matrix row, matrix col, x, width] in key units.
@@ -33,7 +36,10 @@ const RGB_MATRIX_CHANNEL = 3;
 const RGB_VALUE = { brightness: 1, effect: 2, speed: 3, color: 4 };
 const SS = { PREFIX: 1, TAP: 1, DOWN: 2, UP: 3, DELAY: 4 }; // send_string codes
 const MOD_FUNCS = { LCTL: 0x01, LSFT: 0x02, LALT: 0x04, LGUI: 0x08, RCTL: 0x11, RSFT: 0x12, RALT: 0x14, RGUI: 0x18 };
-const PREFERRED = ["QK_BOOT", "KC_LGUI", "KC_RGUI", "KC_RALT", "KC_LCTL", "KC_RCTL", "KC_LALT", "KC_LSFT", "KC_RSFT", "KC_NO", "KC_TRNS"];
+const PREFERRED = ["QK_BOOT", "KC_LGUI", "KC_RGUI", "KC_RALT", "KC_LCTL", "KC_RCTL", "KC_LALT", "KC_LSFT", "KC_RSFT", "KC_NO", "KC_TRNS",
+  "PK_TOGG", "PK_NEXT"];
+// Per-key colour profiles of the custom keymap: VIA custom channel 0.
+const PERKEY = { CHANNEL: 0, INFO: 1, PALETTE: 2, KEYS: 3, ENABLE: 4, CHUNK: 24 };
 
 function range(n) {
   return Array.from({ length: n }, (_, i) => i);
@@ -55,7 +61,7 @@ class Keycodes {
         this.name.set(value, name);
       }
     }
-    for (const name of PREFERRED) this.name.set(q(name), name);
+    for (const name of PREFERRED) if (this.value.has(name)) this.name.set(q(name), name);
     this.qkMods = q("QK_MODS");
     this.qkLayerTap = q("QK_LAYER_TAP");
     this.qkModTap = q("QK_MOD_TAP");
@@ -246,7 +252,7 @@ class ViaDevice {
         const timer = setTimeout(() => {
           this.pending = null;
           reject(new Error(`no reply to VIA command 0x${payload[0].toString(16)}`));
-        }, 1000);
+        }, REPLY_TIMEOUT_MS);
         this.pending = { resolve, timer };
         Promise.resolve(this.transport.send(report)).catch((err) => {
           clearTimeout(timer);
@@ -361,6 +367,69 @@ class ViaDevice {
 
   async rgbSave() {
     await this.command(CMD.CUSTOM_SAVE, RGB_MATRIX_CHANNEL);
+  }
+
+  // --- per-key colour profiles (custom keymap only) ---
+
+  // {active, profiles, colors, leds, mode}, or null when the firmware has no per-key colours.
+  async perkeyInfo() {
+    let reply;
+    try {
+      reply = await this.command(CMD.CUSTOM_GET, PERKEY.CHANNEL, PERKEY.INFO);
+    } catch (err) {
+      if (/does not handle/.test(err.message)) return null;
+      throw err;
+    }
+    return { active: reply[3], profiles: reply[4], colors: reply[5], leds: reply[6], mode: reply[7] };
+  }
+
+  // Loads a stored profile into the working copy; unsaved changes are dropped.
+  async perkeySelect(profile) {
+    await this.command(CMD.CUSTOM_SET, PERKEY.CHANNEL, PERKEY.INFO, profile);
+  }
+
+  async perkeyPalette(colors) {
+    const palette = [];
+    for (let index = 0; index < colors; index++) {
+      const reply = await this.command(CMD.CUSTOM_GET, PERKEY.CHANNEL, PERKEY.PALETTE, index);
+      palette.push([reply[4], reply[5], reply[6]]);
+    }
+    return palette;
+  }
+
+  async perkeySetColor(index, r, g, b) {
+    await this.command(CMD.CUSTOM_SET, PERKEY.CHANNEL, PERKEY.PALETTE, index, r, g, b);
+  }
+
+  // Palette index per LED; LED order is the order of LAYOUT.
+  async perkeyKeys(leds) {
+    const keys = [];
+    for (let offset = 0; offset < leds; offset += PERKEY.CHUNK) {
+      const count = Math.min(PERKEY.CHUNK, leds - offset);
+      const reply = await this.command(CMD.CUSTOM_GET, PERKEY.CHANNEL, PERKEY.KEYS, offset, count);
+      keys.push(...reply.slice(5, 5 + count));
+    }
+    return keys;
+  }
+
+  async perkeySetKeys(offset, values) {
+    for (let i = 0; i < values.length; i += PERKEY.CHUNK) {
+      const chunk = values.slice(i, i + PERKEY.CHUNK);
+      await this.command(CMD.CUSTOM_SET, PERKEY.CHANNEL, PERKEY.KEYS, offset + i, chunk.length, ...chunk);
+    }
+  }
+
+  async perkeyEnabled() {
+    return (await this.command(CMD.CUSTOM_GET, PERKEY.CHANNEL, PERKEY.ENABLE))[3] !== 0;
+  }
+
+  async perkeySetEnabled(on) {
+    await this.command(CMD.CUSTOM_SET, PERKEY.CHANNEL, PERKEY.ENABLE, on ? 1 : 0);
+  }
+
+  // Writes the working copy to the active profile's slot in the keyboard.
+  async perkeySave() {
+    await this.command(CMD.CUSTOM_SAVE, PERKEY.CHANNEL);
   }
 
   async resetKeymap() {

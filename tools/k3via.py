@@ -32,7 +32,9 @@ Macro text: plain ASCII is typed as is; {KC_ENT} taps a key, {+KC_LSFT}
 presses and {-KC_LSFT} releases it, {250} waits 250 ms (protocol 13 only),
 {{ and }} are literal braces.
 
-Every write is read back and compared. `apply` writes only keys that differ.
+Every write is read back and compared. `apply` writes only keys that differ,
+and the macros when the file has them and they differ. The file format is the
+same as the backup of the web configurator.
 """
 import argparse
 import glob
@@ -100,8 +102,9 @@ class Keycodes:
             best = self.name.get(value)
             if best is None or (len(name), name) < (len(best), best):
                 self.name[value] = name
-        for name in profile["prefer"]:
-            self.name[q[name]] = name
+        for name in profile["prefer"] + ("PK_TOGG", "PK_NEXT"):
+            if name in q:
+                self.name[q[name]] = name
         self.qk_mods, self.qk_lt, self.qk_mt = q["QK_MODS"], q["QK_LAYER_TAP"], q["QK_MOD_TAP"]
         self.mt_end = self.qk_mt + 0x2000
         self.layer_mask = 0x1F if self.new else 0xFF
@@ -198,7 +201,9 @@ class Via:
 
     def command(self, *payload):
         os.write(self.fd, bytes([0]) + bytes(payload) + bytes(32 - len(payload)))
-        if not select.select([self.fd], [], [], 1.0)[0]:
+        # A write that makes the firmware consolidate its emulated EEPROM is
+        # answered only after the flash erase (1.8 s measured), hence 5 s.
+        if not select.select([self.fd], [], [], 5.0)[0]:
             sys.exit(f"no reply to VIA command 0x{payload[0]:02X}")
         reply = os.read(self.fd, 64)
         if reply[0] == UNHANDLED:
@@ -397,8 +402,10 @@ def main():
         print(f"layer {args.layer} [{args.row},{args.col}]: {kc.format(old)} -> {kc.format(value)} (0x{value:04X}), read back ok")
     elif args.cmd == "export":
         layers = keymap_to_names(via.read_keymap(), kc)
+        count, _ = via.macro_info()
         doc = {"keyboard": "keychron/k3 optical ansi", "via_protocol": via.protocol,
-               "layers": {names[i] if i < len(names) else str(i): rows for i, rows in enumerate(layers)}}
+               "layers": {names[i] if i < len(names) else str(i): rows for i, rows in enumerate(layers)},
+               "macros": [decode_macro(m, kc) for m in split_macros(via.read_macros(), count)]}
         with open(args.file, "w") as f:
             f.write(json.dumps(doc, indent=1).replace('",\n    "', '", "').replace('[\n    "', '["').replace('"\n   ]', '"]'))
             f.write("\n")
@@ -426,6 +433,17 @@ def main():
             if not args.dry_run:
                 via.set_keycode(layer, row, col, new)
         print(f"{len(changes)} key(s) {'would change' if args.dry_run else 'changed and read back'}")
+        if "macros" in doc:
+            count, size = via.macro_info()
+            wanted_macros = (list(doc["macros"]) + [""] * count)[:count]
+            current_macros = [decode_macro(m, kc) for m in split_macros(via.read_macros(), count)]
+            if wanted_macros != current_macros:
+                buffer = b"\0".join(encode_macro(text, kc) for text in wanted_macros) + b"\0"
+                if len(buffer) > size:
+                    sys.exit(f"macros need {len(buffer)} bytes, buffer is {size}")
+                if not args.dry_run:
+                    via.write_macros(buffer)
+                print(f"macros {'would change' if args.dry_run else 'changed and read back'}")
     elif args.cmd == "reset-keymap":
         via.command(KEYMAP_RESET)
         print("keymap reset to the firmware defaults")
