@@ -13,8 +13,9 @@ else is listed as assumed or open.
 | 3. First flash | Done 2026-12-04. Patched image 0dd14c9c is on the keyboard and verified (keys, RGB, caps LED, Mac/Win switch, Fn+Esc, ROM round trip, VIA under load). Open: bootmagic. |
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
-| 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard; keys, Fn+Esc, ROM round trip, VIA under load and persistence verified. Open: visual confirmation of caps LED and RGB by the user, Mac-layer media keys, bootmagic. |
-| 7. Web configurator | `web/k3-config.html` built and tested against the keyboard without a browser; not yet opened in Chrome. |
+| 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard and verified, including caps LED and RGB as seen by the user. Open: Mac-layer media keys, bootmagic. |
+| 7. Web configurator | `web/k3-config.html` works in Chrome on the user's Mac (lighting changed, lock shortcut assigned). |
+| 8. Per-key colours | Firmware keymap `custom` (image 14320fb3) and page section built; not flashed, waiting for a go. |
 
 ## 2026-12-04: recon
 
@@ -587,3 +588,47 @@ programmed 1024 chunks, ROM checksum 0xa4b3 verified.
   after flashing, changed by the EEPROM writes); `-u` returned to 3434:fe04
   two seconds later without an enumeration error. VIA answered, Fn+L binding
   intact.
+
+### Confirmed by the user (14:1x)
+
+- On the develop firmware the caps LED followed Caps Lock, the Light key
+  switches the lighting off and on, Fn+Light steps through the effects.
+- `web/k3-config.html` opened from a file in Chrome on the Mac: connected,
+  lighting changed, a Mac lock shortcut assigned. The keyboard now has
+  LCTL(LGUI(KC_Q)) on MAC_FN [0,14] (set from the Mac) and on MAC_FN [3,9]
+  (set here); `keymap/current.json` holds this state.
+
+## 2026-12-04: per-key colours (step 8)
+
+- Firmware: `overlay/.../optical_ansi/keymaps/custom/` (default layout, VIA,
+  RGB matrix effect PER_KEY). Two profiles of a 16-colour RGB palette plus a
+  4-bit palette index per LED (90 bytes each) in VIA's custom config area.
+  The host edits a RAM working copy over VIA custom channel 0 (value ids:
+  1 info/profile, 2 palette, 3 keys, 4 enable) and saves explicitly.
+  QK_USER_0 (PK_TOGG) toggles the effect, QK_USER_1 (PK_NEXT) selects the
+  next profile. Default profile 1: palette entry 1 (red) on W A S D and the
+  left/right arrows, everything else off. Protocol documented at the top of
+  `keymap.c`.
+- EEPROM: logical size 1280 (was 1024), backing store 2560 bytes starting at
+  0xF5C0; the macro buffer grows with it.
+- Image `build/develop/keychron_k3_rgb_v2_optical_ansi_custom.bin`: sha256
+  `14320fb387663e65dd75b05346989d5c2c2e502e30e95caba967e482cc877b31`, ISP
+  checksum 0xd5c9, two identical builds, no warnings. Code and data end at
+  0xB896. RAM: 244 bytes of heap left (588 on the `via` keymap); nothing in
+  the firmware calls malloc directly, newlib internals reference it.
+- Page: "Colour per key" section in the Lighting tab (palette, paint by
+  click or drag, profiles, preset, save); hidden when the firmware answers
+  the info query as unhandled. `tools/test_web_via.js` and
+  `tools/test_web_page.js` have per-key cases that run once such firmware is
+  on the keyboard; on the current firmware they report the feature absent
+  and everything else passes.
+- Not flashed. Every flash zero-fills the EEPROM area, so the keymap and
+  macros have to be restored from `keymap/current.json` afterwards.
+
+### EEPROM consolidation delay
+
+400 single-key writes over VIA: median reply 8 ms, one reply after 1.80 s
+(write 250). That is the wear-leveling layer erasing and rewriting its
+backing store when the write log is full; the main loop, and with it key
+scanning, stands still for that time. The page and the CLI wait 5 s for a
+reply since this was found (they used 1 s, which made a page test fail).
