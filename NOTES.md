@@ -678,3 +678,21 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
 - `tools/test_web_page.js` covers the tab against the keyboard: existing
   placements listed, a shortcut placed on Win Fn + 2 and removed again.
   Not yet opened in Chrome.
+
+### Real-browser rendering and the "own shortcuts" remark (14:4x)
+
+- The user clarified: the page version they used on the Mac gave them no
+  way to make their own shortcut, which the first version did.
+- `tools/shot_web.js` now renders the page in a headless Chromium
+  (playwright-core, `third_party/_node/_browsers`) with `navigator.hid`
+  bridged to hidraw, and takes screenshots. This is the first time the page
+  was seen rendered on this machine.
+- The version in question (commit 63426ce) rendered against the keyboard:
+  no script or console errors, and after clicking a key the Keys tab shows
+  the Shortcut section with the modifier checkboxes, key list and "Assign
+  shortcut", as in the first version. The builder code did not change
+  between those versions (`git diff 5f4c15f 5aa6cd8 -- web/src/app.js`).
+  So the cause of what the user saw is not found; it is not reproduced.
+- The current page additionally has "Your own shortcut" on the Shortcuts
+  tab, visible without selecting a key first. Windows shortcuts now show
+  Win/Alt instead of Cmd/Opt. Screenshots in `docs/screenshots/`.

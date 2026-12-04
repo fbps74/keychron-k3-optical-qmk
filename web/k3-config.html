@@ -651,15 +651,17 @@ const LEGENDS = {
   PK_TOGG: "Per-key on/off", PK_NEXT: "Per-key profile",
 };
 const MOD_SYMBOLS = [[0x01, "Ctrl"], [0x02, "Shift"], [0x04, "Opt"], [0x08, "Cmd"]];
+const MOD_SYMBOLS_WIN = [[0x01, "Ctrl"], [0x02, "Shift"], [0x04, "Alt"], [0x08, "Win"]];
 
-function legend(value) {
+// Short text for a keycode; modifier names follow macOS unless win is set.
+function legend(value, win = false) {
   const name = kc.format(value);
   if (LEGENDS[name]) return LEGENDS[name];
   if (/^KC_[A-Z0-9]$/.test(name)) return name.slice(3);
   if (/^KC_F\d+$/.test(name)) return name.slice(3);
   if (/^MC_\d+$/.test(name)) return "Macro " + name.slice(3);
   if (value >= 0x0100 && value < 0x2000 && ((value >> 8) & 0x0f)) {
-    const mods = MOD_SYMBOLS.filter(([bit]) => (value >> 8) & bit).map(([, text]) => text);
+    const mods = (win ? MOD_SYMBOLS_WIN : MOD_SYMBOLS).filter(([bit]) => (value >> 8) & bit).map(([, text]) => text);
     return mods.join("+") + "+" + legend(value & 0xff);
   }
   const layer = /^(MO|TG|TO|TT|OSL|DF)\((\d+)\)$/.exec(name);
@@ -920,7 +922,7 @@ function placements(value) {
   return found;
 }
 
-function shortcutRow(label, expression) {
+function shortcutRow(label, expression, win = false) {
   const value = kc.parse(expression);
   const chips = placements(value).map((place) => el("span", { className: "chip" }, [
     place.text,
@@ -941,7 +943,7 @@ function shortcutRow(label, expression) {
   ]));
   return el("div", { className: "shortcut" }, [
     el("span", { textContent: label }),
-    el("span", { className: "combo", textContent: legend(value), title: expression }),
+    el("span", { className: "combo", textContent: legend(value, win), title: expression }),
     el("div", { className: "chips" }, chips.length ? chips : [el("span", { className: "hint", textContent: "not on a key" })]),
     el("button", {
       textContent: "Put on a key",
@@ -962,7 +964,7 @@ function renderShortcuts() {
     rows.push(el("div", { className: "group-title", textContent: title }));
     for (const [label, expression] of shortcuts) {
       known.add(kc.parse(expression));
-      rows.push(shortcutRow(label, expression));
+      rows.push(shortcutRow(label, expression, title === "Windows"));
     }
   }
   // Key combinations on the keyboard that are not in the lists above.
