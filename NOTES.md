@@ -10,7 +10,7 @@ else is listed as assumed or open.
 |------|-------|
 | 1. Recon | Done 2026-12-04. |
 | 2. Baseline build | Done 2026-12-04. Reproducible, image checks pass. |
-| 3. First flash | Flashed 2026-12-04 10:24 with go; QMK enumerates. Verification stopped: firmware stopped answering VIA after about 2.5 minutes, see below. |
+| 3. First flash | Flashed 2026-12-04 10:24 with go. Keys, cold start, caps key, Fn+Esc and ROM round trip verified. Open: Mac/Win switch, and a reproducible raw HID hang under sustained traffic. |
 
 ## 2026-12-04: recon
 
@@ -298,3 +298,54 @@ VIA at roughly 300 Hz, records evdev key events). Log:
 
 Not yet verified: every key, RGB, Mac/Win switch, caps LED (visually),
 Fn+Esc into the bootloader, and 0c45:7040 as the ROM ID after a reset.
+
+### Second session with the user at the keyboard (11:52-12:09)
+
+The user had been away during the first key test and had pressed nothing, so
+that hang happened without any key press.
+
+- 11:52 the keyboard was still hung from 10:27 (no VIA reply). Replug at
+  11:53:04: clean enumeration as 3434:fe04. Cold start works.
+- Passive key test (`recon/keytest-02-passive.log`, evdev only, nothing sent
+  to the keyboard): all 82 keys that produce key events were seen, 84
+  key-down events for 81 distinct codes, which is exactly one press per key
+  (PrtSc sends Shift+GUI+3 on the Mac layer). No stuck or doubled keys. After
+  240 s one VIA query was answered, uptime 244.4 s.
+- Reported by the user: Fn+Light switches the lighting off and on (RGB_TOG,
+  so Fn works), the LEDs run a fading effect.
+- The keyboard is on the Mac layer with the side switch in its current
+  position. The switch itself has not been exercised yet.
+- Caps Lock key: four presses registered; the script set the caps LED after
+  each (`recon/interactive-check-01.log`). Visual confirmation by the user
+  still open.
+- Fn+Esc at 12:07:29: disconnect, then 0c45:7040 (bcdDevice 1.01, no
+  strings). `sonixflasher -c` lists SN32F24XB. `-i`: SN32F24XB, CS0, flash
+  checksum 0x4e8a. `-u`: back to 3434:fe04 (`recon/isp-probe-02-qk-boot.log`).
+  The ROM ID after a reset is therefore device-verified, and so is the
+  QK_BOOT path.
+- The checksum moved from 0x4ff5 (right after flashing) to 0x4e8a without
+  any flash in between: QMK wrote its emulated EEPROM. The ROM sum covers the
+  data pages too. That makes "settings stored in flash" the likely reason
+  the stock firmware summed to 0x4611 instead of 0x4d10; not proven.
+- Enumeration after `-u` at 12:07:48: one failed attempt first (detected as
+  low speed, two "device descriptor read/64, error -71"), then a normal
+  full-speed enumeration. Not seen after the cable replug or after the flash.
+  Keep an eye on it (NO_USB_STARTUP_CHECK rumour).
+
+### Raw HID hang reproduced (12:08)
+
+`tools/via_stress.py --count 30000` (id_uptime requests back to back, about
+250 per second): no reply to request 1622 after 6.5 s
+(`recon/via-stress-01.log`). Same state as at 10:27.
+
+- The hang is triggered by sustained raw HID traffic, not by key presses and
+  not by uptime alone (244 s without traffic was fine).
+- Source reading, not verified on the device: `raw_hid_send()` in
+  `tmk_core/protocol/chibios/usb_main.c` calls `chnWrite()` without a
+  timeout from the main loop. If the IN endpoint misses a completion, the
+  main loop blocks forever while EP0, served from the interrupt, keeps
+  answering. That matches what the host sees.
+- Unknown: the dependence on request rate, and whether sn32_develop has the
+  same problem.
+- Consequence for step 4: a VIA CLI on this build can hang the keyboard.
+  Recovery is a replug; nothing is damaged.

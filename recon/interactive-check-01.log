@@ -1,0 +1,13 @@
+$ tools/interactive_check.py --timeout 1500   (2026-12-04T12:01:03+00:00)
+grabbed ['/dev/input/event10', '/dev/input/event11', '/dev/input/event12']
+  370.6s key  58 Caps Lock
+         caps LED set ON
+  372.8s key  58 Caps Lock
+         caps LED set OFF
+  377.0s key  58 Caps Lock
+         caps LED set ON
+  378.3s key  58 Caps Lock
+         caps LED set OFF
+  386.0s keyboard gone (No such device)
+exit=0 (2026-12-04T12:07:29+00:00)
+Bus 001 Device 084: ID 0c45:7040 Microdia 

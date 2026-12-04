@@ -11,7 +11,10 @@ timeout expires. Sends nothing over raw HID.
     KEY_LEFTALT on the Mac layer. Shows what the side switch selects.
   * Fn+Esc (QK_BOOT): the keyboard drops off the bus, which ends the script.
 
-Usage: interactive_check.py [--timeout SECONDS]
+With --switch-presses N the script also ends after N presses of the
+Win/Option or Alt/Cmd key and prints the sequence.
+
+Usage: interactive_check.py [--timeout SECONDS] [--switch-presses N]
 """
 import argparse
 import fcntl
@@ -36,6 +39,7 @@ NOTES = {
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--timeout", type=float, default=1500)
+    ap.add_argument("--switch-presses", type=int, default=0)
     args = ap.parse_args()
 
     paths = [f"/dev/input/{os.path.basename(p)}"
@@ -47,6 +51,7 @@ def main():
     print(f"grabbed {paths}", flush=True)
 
     caps = 0
+    switch_codes = []
     start = time.monotonic()
     while time.monotonic() - start < args.timeout:
         for fd in select.select(fds, [], [], 0.5)[0]:
@@ -64,6 +69,12 @@ def main():
                     caps ^= 1
                     os.write(fds[0], INPUT_EVENT.pack(0, 0, EV_LED, LED_CAPSL, caps) + INPUT_EVENT.pack(0, 0, 0, 0, 0))
                     print(f"         caps LED set {'ON' if caps else 'OFF'}", flush=True)
+                if code in (KEY_LEFTALT, KEY_LEFTMETA):
+                    switch_codes.append(code)
+                    if args.switch_presses and len(switch_codes) >= args.switch_presses:
+                        print(f"switch sequence: {switch_codes}", flush=True)
+                        time.sleep(0.3)
+                        return
     print("timeout", flush=True)
 
 

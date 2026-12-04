@@ -1,0 +1,32 @@
+# bootloader entry via Fn+Esc at 12:07:29 (2026-12-04T12:07:41+00:00)
+$ sonixflasher -c
+Scanning for connected Sonix devices...
++-----------------+-------+-------+
+| Device          | VID   | PID   |
++-----------------+-------+-------+
+| SONIX SN32F24XB | 0c45  | 7040  |
++-----------------+-------+-------+
+$ sonixflasher -v 0c45/7040 -i
+Device opened successfully
+Chip SN32F24XB identified
+Security level: CS0
+Getting flash checksum
+Flash checksum: 0x4e8a
+Device:          SN32F24XB
+VID:PID:         0x0c45:0x7040
+ROM size:        64 KB
+ROM pages:       1024
+Max firmware:    65536 bytes
+Blank checksum:  0x8000
+Security level:  CS0
+Code option:     0x0000
+Flash checksum:  0x4e8a
+Flash state:     programmed or unknown
+exit=0
+$ sonixflasher -v 0c45/7040 -u
+Device opened successfully
+Chip SN32F24XB identified
+Security level: CS0
+Rebooting to user mode
+Device rebooted to user mode
+exit=0
