@@ -1,0 +1,29 @@
+# caps LED, bootloader round trip on develop image 3d3f13ac (2026-12-04T14:03:03+00:00)
+$ tools/interactive_check.py --timeout 1500
+grabbed ['/dev/input/event10', '/dev/input/event11', '/dev/input/event12', '/dev/input/event13']
+   25.2s key  58 Caps Lock
+         caps LED set ON
+   26.7s key  58 Caps Lock
+         caps LED set OFF
+   51.7s keyboard gone (No such device)
+# interactive check ended (2026-12-04T14:03:55+00:00)
+# bus: Bus 001 Device 098: ID 0c45:7040 Microdia 
+$ sonixflasher -v 0c45/7040 -i
+Chip SN32F24XB identified
+Flash checksum:  0x9ec2
+Flash checksum: 0x9ec2
+Security level:  CS0
+Security level: CS0
+$ sonixflasher -v 0c45/7040 -u
+Device rebooted to user mode
+# bus: Bus 001 Device 099: ID 3434:fe04 Keychron Keychron K3 Optical ANSI
+Dec 04 14:03:55 host kernel: usb 1-7: reset full-speed USB device number 97 using xhci_hcd
+Dec 04 14:03:55 host kernel: usb 1-7: USB disconnect, device number 97
+Dec 04 14:03:55 host kernel: usb 1-7: new full-speed USB device number 98 using xhci_hcd
+Dec 04 14:03:57 host kernel: usb 1-7: USB disconnect, device number 98
+Dec 04 14:03:57 host kernel: usb 1-7: new full-speed USB device number 99 using xhci_hcd
+VIA protocol 0x000D (develop), 4 layers (MAC_BASE, MAC_FN, WIN_BASE, WIN_FN), matrix 6x16
+macros: 16 slots, 16 of 215 bytes used
+firmware uptime 3.1 s
+0x0914 LCTL(LGUI(KC_Q))
+# done (2026-12-04T14:04:00+00:00)

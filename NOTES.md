@@ -13,7 +13,7 @@ else is listed as assumed or open.
 | 3. First flash | Done 2026-12-04. Patched image 0dd14c9c is on the keyboard and verified (keys, RGB, caps LED, Mac/Win switch, Fn+Esc, ROM round trip, VIA under load). Open: bootmagic. |
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
-| 6. Port to sn32_develop | Flashed 2026-12-04 13:33 with the user's go (image 3d3f13ac). Boots, VIA protocol 13 verified from the host; key, LED and bootloader checks with the user pending. |
+| 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard; keys, Fn+Esc, ROM round trip, VIA under load and persistence verified. Open: visual confirmation of caps LED and RGB by the user, Mac-layer media keys, bootmagic. |
 | 7. Web configurator | `web/k3-config.html` built and tested against the keyboard without a browser; not yet opened in Chrome. |
 
 ## 2026-12-04: recon
@@ -580,3 +580,10 @@ programmed 1024 chunks, ROM checksum 0xa4b3 verified.
   press per key. The one "press without release" is the last key pressed as
   the test ended. VIA answered afterwards, uptime 77.0 s.
 - Fn and the Light key produce no key event and are not covered by this test.
+- Caps Lock and bootloader (`recon/verify-develop-02.log`, 14:03): two Caps
+  Lock presses registered and the script set the LED on and off (visual
+  confirmation by the user pending). Fn+Esc at 14:03:55 brought up the ROM as
+  0c45:7040; `-i` reports SN32F24XB, CS0, flash checksum 0x9ec2 (0xa4b3 right
+  after flashing, changed by the EEPROM writes); `-u` returned to 3434:fe04
+  two seconds later without an enumeration error. VIA answered, Fn+L binding
+  intact.
