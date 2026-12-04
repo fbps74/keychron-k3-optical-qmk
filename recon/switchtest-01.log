@@ -1,0 +1,4 @@
+# caps LED + Mac/Win switch test (2026-12-04T11:57:40+00:00)
+caps LED toggled 3x from host
+sequence: []
+RESULT: NOT as expected
