@@ -15,6 +15,8 @@ const state = {
   macroInfo: { count: 0, size: 0 },
   rgb: null,
   perkey: null, // {info, palette, keys, brush} when the firmware has per-key colours
+  pending: null, // {label, expression} while a shortcut waits for its key
+  pickerLayer: 1,
 };
 
 // --- legends -------------------------------------------------------------
@@ -100,6 +102,7 @@ async function loadAll() {
   state.macros = K3Via.splitMacros(buffer, state.macroInfo.count).map((m) => K3Via.decodeMacro(m, kc));
   state.rgb = await via.rgbGet();
   await loadPerkey();
+  renderShortcuts();
   renderKeyboard();
   renderAssign();
   renderMacros();
@@ -132,27 +135,30 @@ function renderLayerButtons() {
     })));
 }
 
-function renderKeyboard() {
-  if (!state.keymap) return;
-  const board = $("keyboard");
-  board.replaceChildren(...K3Via.LAYOUT.map(([row, col, x, w]) => {
-    const value = state.keymap[state.layer][row][col];
-    const selected = state.selected && state.selected[0] === row && state.selected[1] === col;
+// Draws one layer into a container; onclick(row, col) per key.
+function drawKeys(container, layer, onclick, isSelected = () => false) {
+  container.replaceChildren(...K3Via.LAYOUT.map(([row, col, x, w]) => {
+    const value = state.keymap[layer][row][col];
     const key = el("button", {
-      className: "key" + (selected ? " selected" : "") + (kc.format(value) === "KC_TRNS" ? " transparent" : ""),
+      className: "key" + (isSelected(row, col) ? " selected" : "") + (kc.format(value) === "KC_TRNS" ? " transparent" : ""),
       textContent: legend(value),
       title: kc.format(value),
-      onclick: () => {
-        state.selected = [row, col];
-        renderKeyboard();
-        renderAssign();
-      },
+      onclick: () => onclick(row, col),
     });
     key.style.left = `calc(${x} * var(--u))`;
     key.style.top = `calc(${row} * var(--u))`;
     key.style.width = `calc(${w} * var(--u) - 4px)`;
     return key;
   }));
+}
+
+function renderKeyboard() {
+  if (!state.keymap) return;
+  drawKeys($("keyboard"), state.layer, (row, col) => {
+    state.selected = [row, col];
+    renderKeyboard();
+    renderAssign();
+  }, (row, col) => state.selected && state.selected[0] === row && state.selected[1] === col);
 }
 
 async function assign(expression) {
@@ -164,6 +170,7 @@ async function assign(expression) {
     state.keymap[state.layer][row][col] = value;
     renderKeyboard();
     renderAssign();
+    renderShortcuts();
     toast(`Saved: ${kc.format(value)}`);
   });
 }
@@ -254,6 +261,149 @@ function renderAssign() {
       el("p", { className: "hint", textContent: "Examples: KC_F13, LCTL(LSFT(KC_ESC)), LT(1, KC_SPC), MT(0x01, KC_ESC), TG(3)" }),
     ]),
   );
+}
+
+// --- shortcuts tab -------------------------------------------------------
+// Legends printed on the keycaps, in LAYOUT order.
+const PHYSICAL = ["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PrtSc", "Del", "Light",
+  "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Backspace", "PgUp",
+  "Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "PgDn",
+  "Caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "Enter", "Home",
+  "Left Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Right Shift", "Up", "End",
+  "Left Ctrl", "Left Opt/Win", "Left Cmd/Alt", "Space", "Right Cmd/Alt", "Fn", "Right Ctrl", "Left", "Down", "Right"];
+const SHORTCUT_GROUPS = [
+  ["Mac", [
+    ["Lock screen", "LCTL(LGUI(KC_Q))"],
+    ["Screenshot of an area", "LSFT(LGUI(KC_4))"],
+    ["Screenshot of the screen", "LSFT(LGUI(KC_3))"],
+    ["Screenshot and recording bar", "LSFT(LGUI(KC_5))"],
+    ["Spotlight", "LGUI(KC_SPC)"],
+    ["Emoji picker", "LCTL(LGUI(KC_SPC))"],
+    ["Force quit", "LALT(LGUI(KC_ESC))"],
+    ["Mission Control", "KC_MCTL"],
+    ["Launchpad", "KC_LPAD"],
+  ]],
+  ["Windows", [
+    ["Lock screen", "LGUI(KC_L)"],
+    ["Task view", "LGUI(KC_TAB)"],
+    ["File Explorer", "LGUI(KC_E)"],
+    ["Snip an area", "LSFT(LGUI(KC_S))"],
+    ["Task Manager", "LCTL(LSFT(KC_ESC))"],
+  ]],
+];
+
+// Where a keycode sits on the keyboard, as text such as "Mac: Fn + L".
+function placements(value) {
+  const found = [];
+  state.keymap.forEach((layer, index) => K3Via.LAYOUT.forEach(([row, col], led) => {
+    if (layer[row][col] !== value) return;
+    const base = K3Via.LAYER_NAMES[index & ~1];
+    found.push({ layer: index, row, col, text: index & 1 ? `${base}: Fn + ${PHYSICAL[led]}` : `${base}: ${PHYSICAL[led]}` });
+  }));
+  return found;
+}
+
+function shortcutRow(label, expression) {
+  const value = kc.parse(expression);
+  const chips = placements(value).map((place) => el("span", { className: "chip" }, [
+    place.text,
+    el("button", {
+      textContent: "\u2715",
+      title: "Remove from this key",
+      onclick: () => guarded(async () => {
+        // Fn layers fall through to the base layer again; base layers get no key.
+        const empty = kc.parse(place.layer & 1 ? "KC_TRNS" : "KC_NO");
+        await state.via.setKeycode(place.layer, place.row, place.col, empty);
+        state.keymap[place.layer][place.row][place.col] = empty;
+        renderKeyboard();
+        renderAssign();
+        renderShortcuts();
+        toast(`Removed from ${place.text}`);
+      }),
+    }),
+  ]));
+  return el("div", { className: "shortcut" }, [
+    el("span", { textContent: label }),
+    el("span", { className: "combo", textContent: legend(value), title: expression }),
+    el("div", { className: "chips" }, chips.length ? chips : [el("span", { className: "hint", textContent: "not on a key" })]),
+    el("button", {
+      textContent: "Put on a key",
+      onclick: () => {
+        state.pending = { label, expression };
+        renderShortcuts();
+        $("shortcut-picker").scrollIntoView?.({ block: "nearest" });
+      },
+    }),
+  ]);
+}
+
+function renderShortcuts() {
+  if (!state.keymap) return;
+  const known = new Set();
+  const rows = [];
+  for (const [title, shortcuts] of SHORTCUT_GROUPS) {
+    rows.push(el("div", { className: "group-title", textContent: title }));
+    for (const [label, expression] of shortcuts) {
+      known.add(kc.parse(expression));
+      rows.push(shortcutRow(label, expression));
+    }
+  }
+  // Key combinations on the keyboard that are not in the lists above.
+  const others = new Set();
+  state.keymap.forEach((layer) => K3Via.LAYOUT.forEach(([row, col]) => {
+    const value = layer[row][col];
+    if (value >= 0x0100 && value < 0x2000 && ((value >> 8) & 0x0f) && !known.has(value)) others.add(value);
+  }));
+  if (others.size) {
+    rows.push(el("div", { className: "group-title", textContent: "Other shortcuts on this keyboard" }));
+    for (const value of others) rows.push(shortcutRow(legend(value), kc.format(value)));
+  }
+  $("shortcut-list").replaceChildren(...rows);
+
+  const picker = $("shortcut-picker");
+  picker.hidden = !state.pending;
+  if (!state.pending) return;
+  $("shortcut-pending").textContent = `Click the key for "${state.pending.label}"`;
+  $("shortcut-layers").replaceChildren(...K3Via.LAYER_NAMES.map((name, index) =>
+    el("button", {
+      textContent: name,
+      className: index === state.pickerLayer ? "active" : "",
+      onclick: () => {
+        state.pickerLayer = index;
+        renderShortcuts();
+      },
+    })));
+  drawKeys($("shortcut-keyboard"), state.pickerLayer, (row, col) => guarded(async () => {
+    const { label, expression } = state.pending;
+    const value = kc.parse(expression);
+    await state.via.setKeycode(state.pickerLayer, row, col, value);
+    state.keymap[state.pickerLayer][row][col] = value;
+    state.pending = null;
+    renderKeyboard();
+    renderAssign();
+    renderShortcuts();
+    toast(`"${label}" is now on ${placements(value).at(-1).text}`);
+  }));
+}
+
+function initShortcuts() {
+  $("shortcut-cancel").onclick = () => {
+    state.pending = null;
+    renderShortcuts();
+  };
+  const checks = SHORTCUT_MODS.map(([label, func]) => el("label", {}, [el("input", { type: "checkbox", value: func }), " " + label]));
+  const keySelect = el("select", {}, KEY_GROUPS.slice(0, 6).flatMap(([, keys]) => keys)
+    .map((name) => el("option", { value: name, textContent: legend(kc.parse(name)) })));
+  $("shortcut-custom").replaceChildren(...checks, keySelect, el("button", {
+    textContent: "Put on a key",
+    onclick: () => {
+      const mods = checks.map((label) => label.firstChild).filter((box) => box.checked).map((box) => box.value);
+      if (!mods.length) return toast("Tick at least one modifier.", true);
+      const expression = mods.reduceRight((inner, func) => `${func}(${inner})`, keySelect.value);
+      state.pending = { label: legend(kc.parse(expression)), expression };
+      renderShortcuts();
+    },
+  }));
 }
 
 // --- macros tab ----------------------------------------------------------
@@ -481,6 +631,7 @@ async function restore(file) {
     }
     renderKeyboard();
     renderAssign();
+    renderShortcuts();
     renderMacros();
     toast("Restored and read back.");
   });
@@ -508,6 +659,7 @@ function init() {
     $("rgb-" + name).addEventListener("input", () => rgbChanged(name));
   }
   initPerkey();
+  initShortcuts();
   $("rgb-save").onclick = () => guarded(async () => {
     await state.via.rgbSave();
     toast("Lighting saved as the default.");

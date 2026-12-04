@@ -31,9 +31,9 @@
   button:disabled { opacity: .5; cursor: default; }
   #connect, #macro-save, #rgb-save, #perkey-save { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   body:not(.connected) main { opacity: .45; pointer-events: none; }
-  #layers { display: flex; gap: 6px; margin-bottom: 14px; }
-  #layers button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  #keyboard { position: relative; width: calc(16 * var(--u)); height: calc(6 * var(--u)); margin-bottom: 20px; }
+  #layers, .layers { display: flex; gap: 6px; margin-bottom: 14px; }
+  #layers button.active, .layers button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  #keyboard, .keyboard { position: relative; width: calc(16 * var(--u)); height: calc(6 * var(--u)); margin-bottom: 20px; }
   .key { position: absolute; height: calc(var(--u) - 4px); padding: 2px; font-size: calc(var(--u) / 5.2);
          line-height: 1.1; overflow: hidden; overflow-wrap: anywhere; }
   .key.transparent { color: var(--muted); border-style: dashed; }
@@ -58,6 +58,14 @@
   #rgb-swatch { width: 420px; max-width: 100%; height: 22px; border-radius: 6px; border: 1px solid var(--line); }
   .stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
   h2 { font-size: 15px; margin: 28px 0 8px; }
+  .shortcut { display: grid; grid-template-columns: 190px 170px 1fr auto; gap: 12px; align-items: center;
+              padding: 7px 0; border-top: 1px solid var(--line); max-width: 928px; }
+  .shortcut .combo { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--key); border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 10px; white-space: nowrap; }
+  .chip button { border: 0; background: none; padding: 0 4px; color: var(--muted); }
+  #shortcut-picker { background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+  .group-title { margin: 22px 0 4px; font-weight: 600; }
   #perkey-palette { display: flex; flex-wrap: wrap; gap: 4px; }
   #perkey-palette button { width: 28px; height: 28px; padding: 0; }
   #perkey-palette button.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -77,6 +85,7 @@
 </header>
 <nav>
   <button data-tab="keymap">Keys</button>
+  <button data-tab="shortcuts">Shortcuts</button>
   <button data-tab="macros">Macros</button>
   <button data-tab="lighting">Lighting</button>
   <button data-tab="backup">Backup</button>
@@ -86,6 +95,19 @@
     <div id="layers"></div>
     <div id="keyboard"></div>
     <div id="assign"></div>
+  </section>
+
+  <section id="tab-shortcuts" hidden>
+    <p class="hint">Ready-made actions. Choose "Put on a key", then click the key that should trigger it.
+      The Fn layers are the usual place: Fn plus that key then runs the action.</p>
+    <div id="shortcut-picker" hidden>
+      <p><strong id="shortcut-pending"></strong> <button id="shortcut-cancel">Cancel</button></p>
+      <div id="shortcut-layers" class="layers"></div>
+      <div id="shortcut-keyboard" class="keyboard"></div>
+    </div>
+    <div id="shortcut-list"></div>
+    <h2>Your own shortcut</h2>
+    <div class="row" id="shortcut-custom"></div>
   </section>
 
   <section id="tab-macros" hidden>

@@ -15,7 +15,7 @@ else is listed as assumed or open.
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
 | 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard and verified, including caps LED and RGB as seen by the user. Open: Mac-layer media keys, bootmagic. |
 | 7. Web configurator | `web/k3-config.html` works in Chrome on the user's Mac (lighting changed, lock shortcut assigned). |
-| 8. Per-key colours | Flashed 2026-12-04 14:17 with go (image 14320fb3); protocol, CLI and page verified against the keyboard. Visual confirmation by the user pending. A first-boot bug is fixed in source (image 022a7def), not flashed. |
+| 8. Per-key colours | Done 2026-12-04: image 14320fb3 on the keyboard, verified from the host and by the user (red WASD/arrows, Fn+P, Fn+G, page on the Mac). First-boot fix exists in source only (image 022a7def). |
 
 ## 2026-12-04: recon
 
@@ -662,3 +662,19 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
   PK_NEXT on both Fn layers, next to the two Mac lock shortcuts.
 - The per-key effect was switched on from the host at the end, profile 1,
   for the user to look at.
+
+### Confirmed by the user and Shortcuts tab (14:3x)
+
+- Per-key colours as seen by the user: red under W A S D and left/right,
+  Fn+P switches to the white profile and back, Fn+G toggles the effect. The
+  "Colour per key" section of the page works in Chrome on the Mac.
+- The user missed keyboard shortcuts (such as locking the Mac) in the page.
+  They were only reachable after clicking a key in the Keys tab. Added a
+  Shortcuts tab: Mac and Windows actions, where each one currently sits
+  ("Mac: Fn + L"), "Put on a key" with a key picker per layer, removal, a
+  custom modifier-plus-key shortcut, and a list of other key combinations
+  found on the keyboard. This reading of the remark is mine; not yet
+  confirmed by the user.
+- `tools/test_web_page.js` covers the tab against the keyboard: existing
+  placements listed, a shortcut placed on Win Fn + 2 and removed again.
+  Not yet opened in Chrome.

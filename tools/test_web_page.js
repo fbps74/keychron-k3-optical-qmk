@@ -132,6 +132,33 @@ async function main() {
   assert.strictEqual(target().title, before);
   console.log(`keys: bad input rejected with "${toast()}"`);
 
+  // Shortcuts tab: the lock shortcuts already on the keyboard are listed;
+  // put "Snip an area" on Win Fn + 2, check the list, remove it again.
+  const rowOf = (label, group) => {
+    const rows = Array.from(doc.querySelectorAll("#shortcut-list > div"));
+    const start = rows.findIndex((r) => r.className === "group-title" && r.textContent === group);
+    return rows.slice(start + 1).find((r) => r.firstChild.textContent === label);
+  };
+  const chipsOf = (label, group) =>
+    Array.from(rowOf(label, group).querySelectorAll(".chip")).map((c) => c.firstChild.textContent);
+  console.log(`shortcuts: Mac "Lock screen" is on ${JSON.stringify(chipsOf("Lock screen", "Mac"))}, ` +
+    `Windows "Task view" on ${JSON.stringify(chipsOf("Task view", "Windows"))}`);
+  assert.ok($("shortcut-picker").hidden);
+  assert.deepStrictEqual(chipsOf("Snip an area", "Windows"), []);
+  rowOf("Snip an area", "Windows").lastElementChild.click(); // "Put on a key"
+  assert.ok(!$("shortcut-picker").hidden);
+  Array.from(doc.querySelectorAll("#shortcut-layers button")).find((b) => b.textContent === "Win Fn").click();
+  const pick = Array.from(doc.querySelectorAll("#shortcut-keyboard .key"))
+    .find((k) => k.style.left.startsWith("calc(2 ") && k.style.top.startsWith("calc(1 "));
+  pick.click();
+  await until(() => chipsOf("Snip an area", "Windows").length === 1, "shortcut placed");
+  assert.deepStrictEqual(chipsOf("Snip an area", "Windows"), ["Win: Fn + 2"]);
+  assert.ok($("shortcut-picker").hidden);
+  const placedToast = toast();
+  rowOf("Snip an area", "Windows").querySelector(".chip button").click();
+  await until(() => chipsOf("Snip an area", "Windows").length === 0, "shortcut removed");
+  console.log(`shortcuts: toast "${placedToast}", then removed again with "${toast()}"`);
+
   // Macros tab.
   const macroInputs = () => Array.from(doc.querySelectorAll("#macro-list input"));
   assert.strictEqual(macroInputs().length, 16);
