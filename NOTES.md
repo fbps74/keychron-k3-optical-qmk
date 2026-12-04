@@ -567,3 +567,16 @@ programmed 1024 chunks, ROM checksum 0xa4b3 verified.
   The page has not been opened in a browser yet.
 - Replies to one process's VIA commands reach every open hidraw handle. Do
   not run two tools against the keyboard at the same time.
+
+### Checks of the develop firmware with the user (14:02)
+
+- The first attempt (`recon/verify-develop-01.log`) ended when the keyboard
+  left the bus at 13:55:24; it came back at 14:00:34 and re-enumerated once
+  more at 14:01:26-27 without an unplug gap. Cause of that second
+  re-enumeration not known. The Fn+L binding was still there afterwards, so
+  VIA settings survive a power cycle on this firmware too.
+- Key test on the Win layer (`recon/keytest-04-develop-win.log`, evdev only):
+  82 of 82 keys seen in 33 s, 82 key-down events for 82 distinct codes, one
+  press per key. The one "press without release" is the last key pressed as
+  the test ended. VIA answered afterwards, uptime 77.0 s.
+- Fn and the Light key produce no key event and are not covered by this test.
