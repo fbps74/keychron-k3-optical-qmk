@@ -10,7 +10,7 @@ else is listed as assumed or open.
 |------|-------|
 | 1. Recon | Done 2026-12-04. |
 | 2. Baseline build | Done 2026-12-04. Reproducible, image checks pass. |
-| 3. First flash | Flashed 2026-12-04 10:24 with go. Keys, cold start, caps key, Fn+Esc and ROM round trip verified. Open: Mac/Win switch, and a reproducible raw HID hang under sustained traffic. |
+| 3. First flash | Done 2026-12-04. Baseline flashed and verified; a USB driver bug found, patched and reflashed (image 0dd14c9c). Open: key re-check on the patched image, bootmagic. |
 
 ## 2026-12-04: recon
 
@@ -375,3 +375,48 @@ that hang happened without any key press.
 - Open question that decides the fix: while VIA is dead, do keys still
   work? Dead keys mean the main loop is blocked in `chnWrite()` (IN side);
   working keys mean the OUT side stopped receiving.
+
+### Root cause of the raw HID hang and fix (12:27-12:46)
+
+- Measurement on the hung firmware (`recon/hang-out-acceptance-01.log`):
+  eight further 32-byte OUT reports were accepted within a millisecond each,
+  the ninth timed out after 5 s, and no reply came back. Four replies fill
+  the IN queue (RAW_IN_CAPACITY 4), the next `chnWrite()` blocks the main
+  loop, four more requests fill the OUT queue. So the OUT side works and the
+  raw IN endpoint never completes its transfer.
+- Cause in `hal_usb_lld.c` at the pinned ChibiOS-Contrib fa0593b: the
+  interrupt handler reads `INSTS` and then writes
+  `INSTSC = ~(mskEP0_PRESETUP | mskERR_SETUP)`, clearing every other flag,
+  including one raised between the two instructions. That completion is never
+  served. The handler runs at least once per millisecond (SOF interrupt), so
+  each transfer has a small chance of being hit. It applies to every IN
+  endpoint, including the keyboard report endpoint, whose send path suspends
+  the main thread until the previous report completes.
+- The driver at the sn32_develop pin (4b5588b) no longer has the blanket
+  clear; the rest of the handler is the same apart from SOF handling.
+- Fix: `patches/chibios-contrib/0001-sn32-usb-keep-pending-interrupt-flags.patch`.
+  Pending flags are kept; every handler already clears its own flag;
+  ERR_TIMEOUT, which has no handler, is cleared when seen.
+- Patched image: sha256
+  `0dd14c9c839f7ac0527b0f8b0e997acf3c96f72974720bf668d145892225f2ad`, ISP
+  checksum 0xabea, reproducible (two builds). 510 bytes differ from the
+  baseline, all inside the USB interrupt handler (0x8d22-0x8f2b). Size,
+  vector table, boot flag and descriptor checked as for the baseline.
+  `PATCHES=no scripts/build-firmware.sh` still gives the baseline c49d7531.
+- Flash at 12:39 with the user's go (`recon/flash-02-usb-irq-patch.log`):
+  `scripts/flash.sh isp ... 0dd14c9c...` to 0c45:7040, ROM checksum 0xabea
+  verified, back as 3434:fe04 one second later without an enumeration error.
+- `tools/via_stress.py --count 100000` on the patched image: all 100000
+  requests answered in 400 s, worst latency 24.4 ms
+  (`recon/via-stress-04-patched.log`). Before the patch the same test hung
+  after 1621 and after 4640 requests.
+- Confirmed by the user: the caps LED followed the four Caps Lock presses,
+  and the Light key changes the effect.
+- Bootmagic: the user was asked to hold Esc while plugging in at 12:33. The
+  keyboard came up as normal QMK, so bootmagic did not trigger in this one
+  attempt (whether Esc was actually held is not confirmed). Fn+Esc at 12:39
+  entered the ROM. Treat bootmagic as not working until shown otherwise.
+- Enumeration at the 12:33 plug-in: again one failed low-speed attempt, then
+  fine. Three of four cable plug-ins so far.
+
+Still to do on the patched image: a key test, since the USB driver changed.

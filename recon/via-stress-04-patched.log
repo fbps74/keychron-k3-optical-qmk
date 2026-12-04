@@ -1,0 +1,53 @@
+$ tools/via_stress.py --count 100000   (2026-12-04T12:39:53+00:00, patched image 0dd14c9c)
+  2000 requests in    8.0 s (  250/s), worst latency 5.4 ms, uptime 12.6 s
+  4000 requests in   16.0 s (  250/s), worst latency 5.4 ms, uptime 20.6 s
+  6000 requests in   24.0 s (  250/s), worst latency 5.4 ms, uptime 28.5 s
+  8000 requests in   32.0 s (  250/s), worst latency 5.4 ms, uptime 36.5 s
+ 10000 requests in   40.0 s (  250/s), worst latency 6.7 ms, uptime 44.5 s
+ 12000 requests in   48.0 s (  250/s), worst latency 6.7 ms, uptime 52.5 s
+ 14000 requests in   56.0 s (  250/s), worst latency 6.7 ms, uptime 60.5 s
+ 16000 requests in   64.0 s (  250/s), worst latency 6.7 ms, uptime 68.5 s
+ 18000 requests in   72.0 s (  250/s), worst latency 6.7 ms, uptime 76.5 s
+ 20000 requests in   80.0 s (  250/s), worst latency 6.7 ms, uptime 84.5 s
+ 22000 requests in   88.0 s (  250/s), worst latency 15.3 ms, uptime 92.5 s
+ 24000 requests in   96.0 s (  250/s), worst latency 15.3 ms, uptime 100.5 s
+ 26000 requests in  104.0 s (  250/s), worst latency 15.3 ms, uptime 108.5 s
+ 28000 requests in  112.0 s (  250/s), worst latency 15.3 ms, uptime 116.5 s
+ 30000 requests in  120.0 s (  250/s), worst latency 15.3 ms, uptime 124.5 s
+ 32000 requests in  128.0 s (  250/s), worst latency 15.3 ms, uptime 132.5 s
+ 34000 requests in  136.0 s (  250/s), worst latency 15.3 ms, uptime 140.5 s
+ 36000 requests in  144.0 s (  250/s), worst latency 15.3 ms, uptime 148.5 s
+ 38000 requests in  152.0 s (  250/s), worst latency 15.3 ms, uptime 156.5 s
+ 40000 requests in  160.0 s (  250/s), worst latency 15.3 ms, uptime 164.5 s
+ 42000 requests in  168.1 s (  250/s), worst latency 24.4 ms, uptime 172.6 s
+ 44000 requests in  176.1 s (  250/s), worst latency 24.4 ms, uptime 180.6 s
+ 46000 requests in  184.1 s (  250/s), worst latency 24.4 ms, uptime 188.5 s
+ 48000 requests in  192.1 s (  250/s), worst latency 24.4 ms, uptime 196.5 s
+ 50000 requests in  200.1 s (  250/s), worst latency 24.4 ms, uptime 204.5 s
+ 52000 requests in  208.1 s (  250/s), worst latency 24.4 ms, uptime 212.5 s
+ 54000 requests in  216.1 s (  250/s), worst latency 24.4 ms, uptime 220.5 s
+ 56000 requests in  224.1 s (  250/s), worst latency 24.4 ms, uptime 228.5 s
+ 58000 requests in  232.1 s (  250/s), worst latency 24.4 ms, uptime 236.5 s
+ 60000 requests in  240.1 s (  250/s), worst latency 24.4 ms, uptime 244.5 s
+ 62000 requests in  248.1 s (  250/s), worst latency 24.4 ms, uptime 252.5 s
+ 64000 requests in  256.0 s (  250/s), worst latency 24.4 ms, uptime 260.5 s
+ 66000 requests in  264.0 s (  250/s), worst latency 24.4 ms, uptime 268.5 s
+ 68000 requests in  272.0 s (  250/s), worst latency 24.4 ms, uptime 276.5 s
+ 70000 requests in  280.0 s (  250/s), worst latency 24.4 ms, uptime 284.4 s
+ 72000 requests in  288.0 s (  250/s), worst latency 24.4 ms, uptime 292.4 s
+ 74000 requests in  296.0 s (  250/s), worst latency 24.4 ms, uptime 300.4 s
+ 76000 requests in  304.0 s (  250/s), worst latency 24.4 ms, uptime 308.4 s
+ 78000 requests in  312.0 s (  250/s), worst latency 24.4 ms, uptime 316.4 s
+ 80000 requests in  320.0 s (  250/s), worst latency 24.4 ms, uptime 324.4 s
+ 82000 requests in  328.0 s (  250/s), worst latency 24.4 ms, uptime 332.4 s
+ 84000 requests in  336.0 s (  250/s), worst latency 24.4 ms, uptime 340.4 s
+ 86000 requests in  344.0 s (  250/s), worst latency 24.4 ms, uptime 348.4 s
+ 88000 requests in  352.0 s (  250/s), worst latency 24.4 ms, uptime 356.4 s
+ 90000 requests in  360.0 s (  250/s), worst latency 24.4 ms, uptime 364.4 s
+ 92000 requests in  368.0 s (  250/s), worst latency 24.4 ms, uptime 372.4 s
+ 94000 requests in  376.0 s (  250/s), worst latency 24.4 ms, uptime 380.4 s
+ 96000 requests in  384.0 s (  250/s), worst latency 24.4 ms, uptime 388.4 s
+ 98000 requests in  392.0 s (  250/s), worst latency 24.4 ms, uptime 396.4 s
+100000 requests in  400.0 s (  250/s), worst latency 24.4 ms, uptime 404.4 s
+all 100000 requests answered in 400.0 s, worst latency 24.4 ms
+exit=0

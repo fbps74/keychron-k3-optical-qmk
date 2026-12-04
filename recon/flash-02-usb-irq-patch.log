@@ -1,0 +1,22 @@
+$ scripts/flash.sh isp build/keychron_k3_rgb_optical_ansi_via.bin 0dd14c9c...f2ad   (2026-12-04T12:39:28+00:00)
+flashing build/keychron_k3_rgb_optical_ansi_via.bin (0dd14c9c839f7ac0527b0f8b0e997acf3c96f72974720bf668d145892225f2ad) to 0c45:7040, offset 0
+Firmware: /tmp/tmp.MdB0WXO6dU/image.bin (size: 65536 bytes, checksum: 0xabea)
+Target device: VID:[0x0c45] PID:[0x7040]
+Device opened successfully
+Chip SN32F24XB identified
+Security level: CS0
+Device initialized: SN32F24XB
+Flashing now!
+Code security already at CS0, skipping
+Enabling program mode (offset: 0x0000)
+Programming device (1024 chunks)...
+File checksum: 0xabea
+Verifying programming...
+Programming verified successfully
+Verifying flash checksum (expected: 0xabea)
+Getting flash checksum
+Flash checksum: 0xabea
+Checksum verified successfully
+Rebooting to user mode
+=== FLASHING COMPLETED SUCCESSFULLY ===
+exit=0

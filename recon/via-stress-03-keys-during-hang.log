@@ -5,3 +5,11 @@ NO REPLY to request 4641 after 18.6 s (last uptime 274.571)
 exit=1 (2026-12-04T12:15:07+00:00)
 # hung; watching key events until the keyboard disconnects
 grabbed ['/dev/input/event10', '/dev/input/event11', '/dev/input/event12']
+ 1116.6s keyboard gone (No such device)
+# watcher ended (2026-12-04T12:33:44+00:00)
+# bus: Bus 001 Device 090: ID 3434:fe04 Keychron K3 RGB
+Dec 04 12:33:44 host kernel: usb 1-7: USB disconnect, device number 88
+Dec 04 12:33:51 host kernel: usb 1-7: new low-speed USB device number 89 using xhci_hcd
+Dec 04 12:33:51 host kernel: usb 1-7: device descriptor read/64, error -71
+Dec 04 12:33:51 host kernel: usb 1-7: device descriptor read/64, error -71
+Dec 04 12:33:51 host kernel: usb 1-7: new full-speed USB device number 90 using xhci_hcd
