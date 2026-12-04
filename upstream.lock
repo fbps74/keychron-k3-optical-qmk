@@ -1,0 +1,5 @@
+# Pinned upstream sources. Format: <name> <git url> <commit> <ref the commit was taken from>
+# Consumed by scripts/fetch-upstream.sh. Checked on 2026-12-04.
+SonixFlasherC     https://github.com/SonixQMK/SonixFlasherC.git  e6ba5db11f703f89fd29a5bc0e56ed1ae42604c3  tag:3.1.0
+qmk_sn32_master   https://github.com/SonixQMK/qmk_firmware.git   917a76c2b5c906f7f03ab07fc32399dc6ce9af15  branch:sn32_master
+qmk_sn32_develop  https://github.com/SonixQMK/qmk_firmware.git   c9f3803ff1cb910a713c6202cab357268cf98fa6  branch:sn32_develop

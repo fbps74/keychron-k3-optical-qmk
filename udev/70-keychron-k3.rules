@@ -1,0 +1,27 @@
+# Keychron K3 V2 optical ANSI (SKU K3E3): unprivileged access for flashing,
+# VIA raw HID and reading key events during bring-up.
+#
+# Install:
+#   sudo install -m 0644 udev/70-keychron-k3.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb --subsystem-match=hidraw --subsystem-match=input
+#
+# The file name must sort after 50-udev-default.rules, which assigns the event
+# nodes to group "input". Access is granted to group plugdev; this machine is
+# headless, so there is no seat for TAG+="uaccess" to act on.
+
+# Sonix SN32F24xB ISP boot ROM.
+# Source: SonixFlasherC 3.1.0 device table, QMK platforms/chibios/bootloader.mk.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0c45", ATTR{idProduct}=="7040", MODE="0660", GROUP="plugdev"
+
+# SonixQMK firmware, keychron/k3/rgb/optical_ansi (3434:fe04).
+# Source: keyboards/keychron/k3/rgb/{config.h,optical_ansi/config.h} on sn32_master.
+SUBSYSTEM=="usb", ATTR{idVendor}=="3434", ATTR{idProduct}=="fe04", MODE="0660", GROUP="plugdev"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3434", ATTRS{idProduct}=="fe04", MODE="0660", GROUP="plugdev"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="3434", ATTRS{idProduct}=="fe04", MODE="0660", GROUP="plugdev"
+
+# Keychron stock firmware (05ac:024f, a spoofed Apple ID).
+# Source: ISPDeviceInfo in the Keychron V1.10 updater. NOT yet confirmed on the
+# device. Other keyboards that spoof the same Apple ID would match as well.
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="024f", MODE="0660", GROUP="plugdev"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="024f", MODE="0660", GROUP="plugdev"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="024f", MODE="0660", GROUP="plugdev"
