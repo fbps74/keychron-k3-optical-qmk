@@ -31,10 +31,12 @@ TREES = {
         "alias_headers": ("quantum/keycode.h", "quantum/quantum_keycodes.h"),
     },
     "develop": {
-        "source": "SonixQMK sn32_develop c9f3803, keychron/k3/rgb/v2/optical_ansi:via",
-        "obj": "obj_keychron_k3_rgb_v2_optical_ansi_via",
+        "source": "SonixQMK sn32_develop c9f3803, keychron/k3/rgb/v2/optical_ansi:custom",
+        "obj": "obj_keychron_k3_rgb_v2_optical_ansi_custom",
         "enums": ("qk_keycode_ranges", "qk_keycode_defines"),  # aliases are enum members here
         "alias_headers": ("quantum/quantum_keycodes.h",),
+        # Keycodes handled by the custom keymap (keymaps/custom/keymap.c).
+        "extra_aliases": {"PK_TOGG": "QK_USER_0", "PK_NEXT": "QK_USER_1"},
     },
 }
 STUB = '#include QMK_KEYBOARD_H\n#include "dynamic_keymap.h"\n#include "via.h"\n'
@@ -106,6 +108,7 @@ def parse_aliases(values):
     # QK_RESET by a macro in the SN32 headers; keep the familiar names usable.
     if "QK_RESET" in values:
         aliases.update({"RESET": "QK_RESET", "QK_BOOT": "QK_RESET"})
+    aliases.update(TREES[TREE].get("extra_aliases", {}))
     pattern = re.compile(r"^#\s*define\s+(\w+)\s+(\w+)\s*(?://.*)?$")
     for _ in range(3):  # resolve alias-of-alias chains
         for header in ALIAS_HEADERS:

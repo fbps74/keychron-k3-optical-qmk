@@ -1,5 +1,5 @@
 {
- "source": "SonixQMK sn32_develop c9f3803, keychron/k3/rgb/v2/optical_ansi:via",
+ "source": "SonixQMK sn32_develop c9f3803, keychron/k3/rgb/v2/optical_ansi:custom",
  "keycodes": {
   "KC_NO": 0,
   "QK_BASIC": 0,
@@ -1605,6 +1605,8 @@
   "MIDI_TRANSPOSE_MIN": "QK_MIDI_TRANSPOSE_N6",
   "MIDI_VELOCITY_MAX": "QK_MIDI_VELOCITY_10",
   "MIDI_VELOCITY_MIN": "QK_MIDI_VELOCITY_0",
+  "PK_NEXT": "QK_USER_1",
+  "PK_TOGG": "QK_USER_0",
   "SAFE_RANGE": "QK_USER"
  },
  "rgb_effects": [
@@ -1630,6 +1632,7 @@
   "SOLID_REACTIVE_MULTIWIDE",
   "SOLID_REACTIVE_MULTINEXUS",
   "SPLASH",
-  "SOLID_SPLASH"
+  "SOLID_SPLASH",
+  "CUSTOM_PER_KEY"
  ]
 }
