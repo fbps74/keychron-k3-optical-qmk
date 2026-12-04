@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // End-to-end smoke test of web/k3-config.html without a browser.
 //
-// The bundled page runs inside jsdom with a stand-in for navigator.hid that
-// forwards reports to the keyboard's hidraw node. Clicks go through the same
-// handlers Chrome would call. Layout and styling are not covered.
+//   node tools/test_web_page.js          against the keyboard on /dev/hidraw
+//   node tools/test_web_page.js --fake   against the simulated keyboard in
+//                                        tools/fake_k3.js, no hardware needed
+//
+// The bundled page runs inside jsdom with a stand-in for navigator.hid. Clicks
+// go through the same handlers Chrome would call. Layout and styling are not
+// covered; tools/shot_web.js renders the page in a real Chromium for that.
 //
 // Needs jsdom:  (cd third_party/_node && npm install jsdom)
-// Changes one key and one macro on the keyboard and restores both.
+// Against the keyboard it changes a few keys, one macro and the lighting
+// effect, and puts each back. Run it only when nothing else uses the raw HID
+// interface.
 "use strict";
 const assert = require("node:assert");
 const fs = require("node:fs");
@@ -29,30 +35,40 @@ function findRawHid() {
 // navigator.hid stand-in. Reads are non-blocking and polled: a blocking read
 // on hidraw would keep a libuv worker thread stuck and stop the process from
 // exiting.
-function fakeHid(window) {
-  const fd = fs.openSync(findRawHid(), fs.constants.O_RDWR | fs.constants.O_NONBLOCK);
+function bridgeHid(window, fake) {
   const listeners = [];
+  const deliver = (bytes) => {
+    const copy = new window.Uint8Array(bytes);
+    for (const fn of listeners) fn({ data: new window.DataView(copy.buffer) });
+  };
+  let send;
+  if (fake) {
+    send = (data) => setImmediate(() => deliver(fake.handle(data)));
+  } else {
+    const fd = fs.openSync(findRawHid(), fs.constants.O_RDWR | fs.constants.O_NONBLOCK);
+    send = (data) => fs.writeSync(fd, Buffer.concat([Buffer.from([0]), Buffer.from(data)]));
+    const buffer = Buffer.alloc(64);
+    setInterval(() => {
+      for (;;) {
+        let bytesRead;
+        try {
+          bytesRead = fs.readSync(fd, buffer, 0, 64, null);
+        } catch (err) {
+          if (err.code === "EAGAIN") return;
+          throw err;
+        }
+        deliver(buffer.subarray(0, bytesRead));
+      }
+    }, 1);
+  }
   const device = {
-    opened: false, vendorId: 0x3434, productId: 0xfe04, productName: "Keychron K3 Optical ANSI (hidraw)",
+    opened: false, vendorId: 0x3434, productId: 0xfe04,
+    productName: fake ? fake.productName : "Keychron K3 Optical ANSI (hidraw)",
     collections: [{ usagePage: 0xff60, usage: 0x61 }],
     async open() { this.opened = true; },
-    async sendReport(id, data) { fs.writeSync(fd, Buffer.concat([Buffer.from([id]), Buffer.from(data)])); },
+    async sendReport(id, data) { send(data); },
     addEventListener(type, fn) { if (type === "inputreport") listeners.push(fn); },
   };
-  const buffer = Buffer.alloc(64);
-  setInterval(() => {
-    for (;;) {
-      let bytesRead;
-      try {
-        bytesRead = fs.readSync(fd, buffer, 0, 64, null);
-      } catch (err) {
-        if (err.code === "EAGAIN") return;
-        throw err;
-      }
-      const copy = new window.Uint8Array(buffer.subarray(0, bytesRead));
-      for (const fn of listeners) fn({ data: new window.DataView(copy.buffer) });
-    }
-  }, 1);
   return {
     requestDevice: async () => [device],
     getDevices: async () => [],
@@ -70,6 +86,8 @@ async function until(check, what) {
 }
 
 async function main() {
+  const fake = process.argv.includes("--fake") ? require("./fake_k3.js").createFakeK3() : null;
+  console.log(fake ? "simulated keyboard (tools/fake_k3.js): this says nothing about the firmware" : "real keyboard over hidraw");
   const errors = [];
   const html = fs.readFileSync(path.join(root, "web", "k3-config.html"), "utf8");
   let hid;
@@ -87,143 +105,211 @@ async function main() {
   const { window } = dom;
   const doc = window.document;
   const $ = (id) => doc.getElementById(id);
+  const all = (selector) => Array.from(doc.querySelectorAll(selector));
+  const byText = (selector, text) => all(selector).find((node) => node.textContent === text);
   const toast = () => $("toast").textContent;
-  hid = fakeHid(window);
+  const side = () => $("side-body").textContent;
+  const keys = () => all("#keyboard .key");
+  const keyAt = (row, col) => keys().find((k) => k.dataset.row === String(row) && k.dataset.col === String(col));
+  const tab = (name) => doc.querySelector(`nav button[data-tab=${name}]`).click();
+  const layer = (name) => byText("#layers button", name).click();
+
+  // Before connecting: the keyboard is drawn from the firmware defaults, greyed out.
+  assert.strictEqual(keys().length, 84);
+  assert.ok(keys().every((k) => k.disabled));
+  assert.strictEqual(keys()[0].textContent, "Esc");
+  hid = bridgeHid(window, fake);
 
   $("connect").click();
   await until(() => doc.body.classList.contains("connected"), "connection");
-  const keys = () => Array.from(doc.querySelectorAll("#keyboard .key"));
   assert.strictEqual(keys().length, 84);
-  assert.strictEqual(keys()[0].textContent, "Esc");
+  assert.ok(keys().every((k) => !k.disabled));
+  assert.strictEqual(keys()[0].dataset.code, "KC_ESC");
   console.log(`connected: ${$("status").textContent}; ${keys().length} keys; first row: ` +
     keys().slice(0, 16).map((k) => k.textContent).join(" | "));
 
-  // Keys tab: Win Fn layer, key "1" -> preset "Lock Mac", then back.
-  Array.from(doc.querySelectorAll("#layers button")).find((b) => b.textContent === "Win Fn").click();
-  const target = () => keys().find((k) => k.style.left.startsWith("calc(1 ") && k.style.top.startsWith("calc(1 "));
-  const before = target().title;
+  // Keys tab: select Win Fn + 1, give it F13 from the Function category.
+  layer("Win Fn");
+  assert.strictEqual($("os").textContent, "WIN");
+  const target = () => keyAt(1, 1);
+  const before = target().dataset.code;
   target().click();
-  assert.ok($("assign").textContent.includes("Win Fn layer, key [1,1]"));
-  Array.from(doc.querySelectorAll("#assign button")).find((b) => b.textContent === "Lock Mac").click();
-  await until(() => target().title === "LCTL(LGUI(KC_Q))", "preset assignment");
-  console.log(`keys: [1,1] on Win Fn ${before} -> ${target().title} ("${target().textContent}"), toast "${toast()}"`);
+  assert.ok(target().classList.contains("selected"));
+  assert.ok(side().includes("Win Fn layer, key 1"), side());
+  byText("#key-cats button", "Function").click();
+  byText("#key-choices .chip", "F13").click();
+  await until(() => target().dataset.code === "KC_F13", "chip assignment");
+  assert.ok(byText("#key-choices .chip", "F13").classList.contains("on"));
+  console.log(`keys: Win Fn + 1 ${before} -> ${target().dataset.code}, toast "${toast()}"`);
 
-  // Shortcut builder: Ctrl+Shift+Esc.
-  const boxes = Array.from(doc.querySelectorAll("#assign input[type=checkbox]"));
-  boxes.find((b) => b.value === "LCTL").checked = true;
-  boxes.find((b) => b.value === "LSFT").checked = true;
-  doc.querySelector("#assign select").value = "KC_ESC";
-  Array.from(doc.querySelectorAll("#assign button")).find((b) => b.textContent === "Assign shortcut").click();
-  await until(() => target().title === "LCTL(LSFT(KC_ESC))", "shortcut builder");
-  console.log(`keys: shortcut builder -> ${target().title} ("${target().textContent}")`);
+  // Own shortcut builder: Ctrl+Shift+Esc on the same key.
+  const mod = (text) => byText("#key-builder .mods button", text);
+  for (const name of ["Ctrl", "Shift", "Alt", "Win"]) {
+    if (mod(name).classList.contains("on") !== (name === "Ctrl" || name === "Shift")) mod(name).click();
+  }
+  const select = doc.querySelector("#key-builder select");
+  select.value = "KC_ESC";
+  select.dispatchEvent(new window.Event("change"));
+  assert.strictEqual(doc.querySelector("#key-builder .result strong").textContent, "Ctrl+Shift+Esc");
+  assert.strictEqual(doc.querySelector("#key-builder .primary").textContent, "Put on Fn + 1");
+  doc.querySelector("#key-builder .primary").click();
+  await until(() => target().dataset.code === "LCTL(LSFT(KC_ESC))", "shortcut builder");
+  console.log(`keys: builder -> ${target().dataset.code}, keycap "${target().textContent}", ` +
+    `card "${doc.querySelector("#side-body .keyrow strong").textContent}"`);
 
-  // Free-form field restores the original value. The panel is rebuilt after
-  // every assignment, so look the field up again each time.
-  const field = () => doc.querySelector("#assign form input");
-  field().value = before;
-  doc.querySelector("#assign form").dispatchEvent(new window.Event("submit", { cancelable: true }));
-  await until(() => target().title === before, "restore by expression");
-  console.log(`keys: restored to ${target().title}`);
-
-  // A bad expression is reported and changes nothing.
+  // "Restore default" puts the firmware default back; the free-form field takes any expression.
+  const restoreButton = () => byText("#side-body button", "Restore default");
+  assert.ok(!restoreButton().disabled);
+  restoreButton().click();
+  await until(() => restoreButton().disabled, "restore default");
+  const standard = target().dataset.code;
+  byText("#key-cats button", "Special").click();
+  const field = () => doc.querySelector("#key-choices form input");
+  const submit = () => doc.querySelector("#key-choices form").dispatchEvent(new window.Event("submit", { cancelable: true }));
   field().value = "KC_NOPE";
-  doc.querySelector("#assign form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+  submit();
   await until(() => $("toast").className.includes("error"), "error toast");
-  assert.strictEqual(target().title, before);
-  console.log(`keys: bad input rejected with "${toast()}"`);
+  assert.strictEqual(target().dataset.code, standard);
+  const rejected = toast();
+  field().value = before;
+  submit();
+  await until(() => target().dataset.code === before, "restore by expression");
+  console.log(`keys: default is ${standard}; bad input rejected with "${rejected}"; back to ${target().dataset.code}`);
 
-  // Shortcuts tab: the lock shortcuts already on the keyboard are listed;
-  // put "Snip an area" on Win Fn + 2, check the list, remove it again.
-  const rowOf = (label, group) => {
-    const rows = Array.from(doc.querySelectorAll("#shortcut-list > div"));
-    const start = rows.findIndex((r) => r.className === "group-title" && r.textContent === group);
-    return rows.slice(start + 1).find((r) => r.firstChild.textContent === label);
-  };
-  const chipsOf = (label, group) =>
-    Array.from(rowOf(label, group).querySelectorAll(".chip")).map((c) => c.firstChild.textContent);
-  console.log(`shortcuts: Mac "Lock screen" is on ${JSON.stringify(chipsOf("Lock screen", "Mac"))}, ` +
-    `Windows "Task view" on ${JSON.stringify(chipsOf("Task view", "Windows"))}`);
-  assert.ok($("shortcut-picker").hidden);
-  assert.deepStrictEqual(chipsOf("Snip an area", "Windows"), []);
-  rowOf("Snip an area", "Windows").lastElementChild.click(); // "Put on a key"
-  assert.ok(!$("shortcut-picker").hidden);
-  Array.from(doc.querySelectorAll("#shortcut-layers button")).find((b) => b.textContent === "Win Fn").click();
-  const pick = Array.from(doc.querySelectorAll("#shortcut-keyboard .key"))
-    .find((k) => k.style.left.startsWith("calc(2 ") && k.style.top.startsWith("calc(1 "));
-  pick.click();
-  await until(() => chipsOf("Snip an area", "Windows").length === 1, "shortcut placed");
-  assert.deepStrictEqual(chipsOf("Snip an area", "Windows"), ["Win: Fn + 2"]);
-  assert.ok($("shortcut-picker").hidden);
+  // "Reset this layer" writes the default to every key that differs, which
+  // would also drop the user's own keys on that layer: simulated keyboard only.
+  if (fake) {
+    layer("Mac Fn");
+    assert.strictEqual(keyAt(3, 9).dataset.code, "LCTL(LGUI(KC_Q))");
+    byText("#board-actions button", "Reset this layer").click();
+    await until(() => toast() === "Mac Fn layer reset.", "layer reset");
+    assert.strictEqual(keyAt(3, 9).dataset.code, "KC_TRNS");
+    assert.ok(keyAt(3, 9).classList.contains("through"));
+    console.log("keys: Reset this layer put Mac Fn back to the firmware defaults");
+    layer("Win Fn");
+  } else {
+    console.log("keys: Reset this layer not exercised on the real keyboard");
+  }
+  keyAt(1, 2).click();
+  const before2 = keyAt(1, 2).dataset.code;
+  byText("#key-cats button", "Basic").click();
+
+  // Shortcuts tab with no key selected: the choice waits for the next key clicked.
+  keyAt(1, 2).click(); // deselect
+  assert.ok(side().includes("Click a key on the keyboard"), side());
+  tab("shortcuts");
+  byText("#shortcut-cats button", "Windows").click();
+  const row = (label) => all("#shortcut-list .shortcut").find((r) => r.firstChild.textContent === label);
+  const places = (label) => Array.from(row(label).querySelectorAll(".place")).map((p) => p.firstChild.textContent);
+  console.log(`shortcuts: Windows "Lock screen" is on ${JSON.stringify(places("Lock screen"))}, ` +
+    `"Task view" on ${JSON.stringify(places("Task view"))}`);
+  assert.deepStrictEqual(places("Snip an area"), []);
+  assert.strictEqual(row("Snip an area").lastElementChild.textContent, "Put on a key");
+  row("Snip an area").lastElementChild.click();
+  assert.ok(side().includes("Click a key"), side());
+  assert.ok($("keyboard").classList.contains("pending"));
+  keyAt(1, 2).click();
+  await until(() => places("Snip an area").length === 1, "shortcut placed");
+  assert.deepStrictEqual(places("Snip an area"), ["Win: Fn + 2"]);
+  assert.strictEqual(keyAt(1, 2).textContent, "Snip");
+  assert.strictEqual(row("Task view").lastElementChild.textContent, "Put on Fn + 2");
   const placedToast = toast();
-  rowOf("Snip an area", "Windows").querySelector(".chip button").click();
-  await until(() => chipsOf("Snip an area", "Windows").length === 0, "shortcut removed");
+  row("Snip an area").querySelector(".place button").click();
+  await until(() => places("Snip an area").length === 0, "shortcut removed");
+  assert.strictEqual(keyAt(1, 2).dataset.code, before2);
   console.log(`shortcuts: toast "${placedToast}", then removed again with "${toast()}"`);
 
+  // Escape cancels a waiting choice.
+  keyAt(1, 2).click(); // deselect
+  row("Task view").lastElementChild.click();
+  assert.ok($("keyboard").classList.contains("pending"));
+  doc.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+  assert.ok(!$("keyboard").classList.contains("pending"));
+
   // Macros tab.
-  const macroInputs = () => Array.from(doc.querySelectorAll("#macro-list input"));
-  assert.strictEqual(macroInputs().length, 16);
-  const oldMacro = macroInputs()[14].value;
-  macroInputs()[14].value = "page test{100}{KC_ENT}";
-  macroInputs()[14].dispatchEvent(new window.Event("input"));
-  const usage = $("macro-usage").textContent;
+  tab("macros");
+  const slots = () => all("#macro-list button");
+  assert.strictEqual(slots().length, 16);
+  slots()[14].click();
+  const box = $("macro-text");
+  const type = (text) => {
+    box.value = text;
+    box.dispatchEvent(new window.Event("input"));
+  };
+  const oldMacro = box.value;
+  type("page test{100}{KC_ENT}");
+  assert.ok($("macro-title").textContent.includes("not saved"));
+  const usage = `${$("macro-bytes").textContent} ${$("macro-usage").textContent}`;
   $("macro-save").click();
   await until(() => toast().startsWith("Macros saved"), "macro save");
+  assert.ok(!$("macro-title").textContent.includes("not saved"));
   console.log(`macros: saved M14, ${usage}, toast "${toast()}"`);
-  macroInputs()[14].value = "{bad";
-  macroInputs()[14].dispatchEvent(new window.Event("input"));
-  assert.ok(macroInputs()[14].classList.contains("invalid"));
-  macroInputs()[14].value = oldMacro;
-  macroInputs()[14].dispatchEvent(new window.Event("input"));
+  type("{bad");
+  assert.ok(box.classList.contains("invalid") && slots()[14].classList.contains("invalid"));
+  assert.ok($("macro-usage").textContent.startsWith("M14:"));
+  type(oldMacro);
   $("toast").textContent = "";
   $("macro-save").click();
   await until(() => toast().startsWith("Macros saved"), "macro restore");
-  console.log(`macros: invalid text flagged; M14 restored, ${$("macro-usage").textContent}`);
+  console.log(`macros: invalid text flagged; M14 restored, ${$("macro-bytes").textContent} ${$("macro-usage").textContent}`);
 
-  // Lighting tab: controls are filled; setting the current brightness is a no-op write.
+  // Lighting tab: effect chips and sliders; switch the effect and switch back.
+  tab("lighting");
   const table = JSON.parse(fs.readFileSync(path.join(root, "tools", "keycodes-develop.json")));
-  assert.strictEqual($("rgb-effect").options.length, table.rgb_effects.length);
-  const brightness = $("rgb-brightness").value;
-  $("rgb-brightness").dispatchEvent(new window.Event("input"));
+  const effects = () => all("#rgb-effects .chip");
+  assert.strictEqual(effects().length, table.rgb_effects.length);
+  const effectBefore = effects().findIndex((chip) => chip.classList.contains("on"));
+  const other = effectBefore === 2 ? 1 : 2;
+  effects()[other].click();
+  await until(() => effects()[other].classList.contains("on"), "effect change");
+  effects()[effectBefore].click();
+  await until(() => effects()[effectBefore].classList.contains("on"), "effect restore");
+  $("rgb-brightness").dispatchEvent(new window.Event("input")); // writes the value it already has
   await sleep(200);
-  console.log(`lighting: effect "${$("rgb-effect").selectedOptions[0].textContent}", brightness ${brightness}, ` +
-    `speed ${$("rgb-speed").value}, hue ${$("rgb-hue").value}, sat ${$("rgb-sat").value}`);
+  console.log(`lighting: effect "${effects()[effectBefore].textContent}" (switched to "${effects()[other].textContent}" and back), ` +
+    `brightness ${$("rgb-brightness").value}, speed ${$("rgb-speed").value}, hue ${$("rgb-hue").value}, sat ${$("rgb-sat").value}`);
 
-  // Per-key colours, when the firmware has them. Nothing is saved: loading
-  // the profile again at the end drops the changes.
-  if ($("perkey").hidden) {
-    console.log("per-key: section hidden, this firmware has no per-key colours");
+  // Per-key colours, when the firmware has them: the keyboard on top becomes
+  // the canvas. Nothing is saved; loading the profile again drops the changes.
+  const perkeyView = byText("#light-cats button", "Colour per key");
+  if (!perkeyView) {
+    console.log("per-key: not offered, this firmware has no per-key colours");
   } else {
-    const pkKeys = () => Array.from(doc.querySelectorAll("#perkey-keyboard .key"));
-    const swatches = () => Array.from(doc.querySelectorAll("#perkey-palette button"));
-    assert.strictEqual(pkKeys().length, 84);
+    perkeyView.click();
+    assert.ok($("keyboard").classList.contains("paint"));
+    assert.ok(!$("light-perkey").hidden && $("light-effect").hidden);
+    const swatches = () => all("#perkey-palette button");
+    assert.strictEqual(keys().length, 84);
     assert.strictEqual(swatches().length, 16);
-    const effectBefore = $("rgb-effect").value;
     const wasEnabled = $("perkey-enabled").checked;
     if (!wasEnabled) {
       $("perkey-enabled").checked = true;
       $("perkey-enabled").dispatchEvent(new window.Event("change"));
-      await until(() => $("rgb-effect").selectedOptions[0].textContent === "custom per key", "per-key effect");
+      await until(() => effects().at(-1).classList.contains("on"), "per-key effect");
     }
     swatches()[4].click(); // brush = palette entry 4
-    const before = pkKeys()[0].style.background;
-    pkKeys()[0].dispatchEvent(new window.MouseEvent("mousedown", { buttons: 1, bubbles: true, cancelable: true }));
-    await until(() => pkKeys()[0].style.background === swatches()[4].style.background, "painted key");
+    const colour = () => swatches()[4].style.background;
+    const beforePaint = keys()[0].style.background;
+    keys()[0].dispatchEvent(new window.MouseEvent("mousedown", { buttons: 1, bubbles: true, cancelable: true }));
+    await until(() => keys()[0].style.background === colour(), "painted key");
     $("perkey-color").value = "#123456";
     $("perkey-color").dispatchEvent(new window.Event("input"));
     await until(() => swatches()[4].title.endsWith("#123456"), "palette edit");
     $("perkey-game").click();
     await sleep(300);
-    const lit = pkKeys().filter((k) => k.style.background === swatches()[4].style.background).length;
+    const lit = keys().filter((k) => k.style.background === colour()).length;
     assert.strictEqual(lit, 8);
-    console.log(`per-key: painted Esc (${before} -> ${pkKeys()[0].style.background}), palette 4 -> #123456, preset lights ${lit} keys`);
-    $("perkey-profile").dispatchEvent(new window.Event("change")); // reload the stored profile
+    console.log(`per-key: painted Esc (${beforePaint} -> ${colour()}), colour 5 -> #123456, preset lights ${lit} keys`);
+    all("#layers button").find((b) => b.classList.contains("on")).click(); // load the stored profile again
     await until(() => !swatches()[4].title.endsWith("#123456"), "profile reload");
     if (!wasEnabled) {
       $("perkey-enabled").checked = false;
       $("perkey-enabled").dispatchEvent(new window.Event("change"));
-      await until(() => $("rgb-effect").value === effectBefore, "effect restored");
+      await until(() => effects()[effectBefore].classList.contains("on"), "effect restored");
     }
-    console.log(`per-key: unsaved changes dropped on reload, effect back to "${$("rgb-effect").selectedOptions[0].textContent}"`);
+    console.log(`per-key: unsaved changes dropped on reload, effect back to "${effects()[effectBefore].textContent}"`);
+    byText("#light-cats button", "Effect").click();
+    assert.ok(!$("keyboard").classList.contains("paint"));
   }
 
   assert.deepStrictEqual(errors, []);

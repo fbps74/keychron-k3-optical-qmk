@@ -14,7 +14,7 @@ else is listed as assumed or open.
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
 | 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard and verified, including caps LED and RGB as seen by the user. Open: Mac-layer media keys, bootmagic. |
-| 7. Web configurator | `web/k3-config.html` works in Chrome on the user's Mac (lighting changed, lock shortcut assigned). |
+| 7. Web configurator | The first version worked in Chrome on the user's Mac (lighting changed, lock shortcut assigned). Redesigned 2026-12-04 after the approved Paper design; the redesign is checked against a simulated keyboard only, not yet against the keyboard or in Chrome on the Mac. |
 | 8. Per-key colours | Done 2026-12-04: image 14320fb3 on the keyboard, verified from the host and by the user (red WASD/arrows, Fn+P, Fn+G, page on the Mac). First-boot fix exists in source only (image 022a7def). |
 
 ## 2026-12-04: recon
@@ -697,7 +697,7 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
   tab, visible without selecting a key first. Windows shortcuts now show
   Win/Alt instead of Cmd/Opt. Screenshots in `docs/screenshots/`.
 
-## 2026-12-04: redesign of the configurator (in progress)
+## 2026-12-04: redesign of the configurator
 
 - The user wants the look and feel of the NuPhy app (they also own a NuPhy
   keyboard) and had no screenshots. NuPhyIO 2.0 (https://www.nuphy.io) has a
@@ -714,5 +714,74 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
   1440 x 900: top bar with connection state, keyboard with a selected key,
   layer pills, selected-key card, bottom panel with tabs, categories, basic
   keys and the own-shortcut builder. Export: `docs/design/paper-keys.jpg`.
-- Not designed yet: Shortcuts, Macros, Lighting (with colour per key),
-  Backup, the not-connected state. The page in `web/` still has the old look.
+- The user approved this screen ("Ja dit is heel mooi. Implementeer dit").
+  The other screens were not drawn in Paper first; they are built in code in
+  the same language.
+
+### Implementation (16:3x-16:5x)
+
+- `web/src/index.html` and `web/src/app.js` rewritten; `web/src/via.js`
+  (the VIA protocol layer) is unchanged. Sizes, colours, radii and type
+  taken from the Paper export (`get_jsx`), not from the screenshot.
+- Structure: the keyboard stays on top in every tab, with the layer pills
+  and "Reset this layer" under it and a card beside it. The bottom panel has
+  the tabs Keys, Shortcuts, Macros, Lighting, Backup.
+  - One model for all assignments: a choice in the panel goes to the
+    selected key; with no key selected it waits for the next key clicked
+    (Escape or Cancel drops it). Buttons name their target ("Put on Fn + L").
+  - Keys: categories on the left, choices as keycaps (black when the
+    selected key has it), "Your own shortcut" always visible on the right.
+    Selecting a key that holds a combination loads it into the builder.
+  - Card: what the key does, its keycode, what the same key does with or
+    without Fn (click to switch layer), "Restore default".
+  - Fn layers draw keys that fall through faintly, with the legend of the
+    layer below.
+  - Shortcuts: ready-made lists for Mac and Windows, own combinations found
+    on the keyboard under "Your own", where each one sits, remove per place.
+  - Macros: slot list, one editor, memory use, "Put Mn on <key>".
+  - Lighting: effects as chips, sliders; "Colour per key" turns the keyboard
+    on top into the canvas and the layer pills into profile pills.
+  - Not connected: keyboard drawn from the firmware defaults, greyed out,
+    with the connect button in the card.
+- New compared with the old page: "Reset this layer", "Restore default"
+  (both from the embedded firmware defaults, `keymap/develop-default.json`;
+  the custom keymap includes the default keymap, so they are the same),
+  F13 to F24, short keycap names for the ready-made shortcuts (Lock, Snip).
+  "Remove from this key" now restores the firmware default instead of always
+  emptying the key.
+- Differences from the Paper screen: "Restore default" where the design says
+  "Clear this key" (an empty key on a base layer is a dead key; Special has
+  "Layer below" and "Nothing" for that); the button under the builder names
+  the key instead of "Put on the selected key"; a Function category was
+  added. Light theme only; the old page followed the system dark mode.
+- Typeface: Manrope, weights 500 to 800, Latin subset with arrows, 21 KB
+  WOFF2 embedded as a data URI, so the page still needs no network.
+  `tools/make_font.sh` rebuilds it from the google/fonts repository (source
+  sha256 pinned). SIL OFL 1.1, no reserved font name; licence text in
+  `web/src/fonts/OFL.txt`, notice in the page head.
+- Page size: 140 KB (was 86 KB).
+
+### What was checked, and what was not
+
+- The keyboard was not attached to this machine during this work (kernel
+  log: `usb 1-7: USB disconnect` at 15:03). Nothing was sent to it.
+- `tools/fake_k3.js`: a simulated keyboard that answers the VIA commands
+  `via.js` sends (keymap, macros, RGB matrix channel, per-key channel), from
+  memory, starting from `keymap/current.json`. Its macro buffer size (300)
+  and RGB start values are made up. `tools/test_web_page.js --fake` and
+  `tools/shot_web.js --fake` use it.
+- `node tools/test_web_page.js --fake`: passes. Covers the greyed-out
+  start, connect, assigning from a chip, the builder, "Restore default",
+  free-form input and its rejection, "Reset this layer", the waiting choice
+  and Escape, placing and removing a shortcut, macro save, invalid macro
+  and restore, effect change and back, painting, palette edit, preset and
+  profile reload.
+- `node tools/shot_web.js --fake`: no script or console errors in headless
+  Chromium at 1440 x 900 and 1280 x 720. Screenshots in `docs/screenshots/`.
+  Chromium is started with `--font-render-hinting=none`; with hinting it
+  rounds every glyph advance to whole pixels and Manrope's narrow space
+  (0.2 em) nearly disappears at 12 px. Chrome on macOS does not hint.
+- Not checked: the new page against the real keyboard (the same test
+  without `--fake`), in Chrome on the Mac, mouse drag painting in a real
+  browser, download and restore of a backup file (jsdom has no
+  `URL.createObjectURL`).

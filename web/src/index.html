@@ -3,169 +3,347 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>K3 configurator</title>
+<!-- Embeds a subset of the Manrope typeface, Copyright 2018 The Manrope Project Authors
+     (https://github.com/googlefonts/manrope), SIL Open Font License 1.1, https://openfontlicense.org -->
 <style>
-  :root {
-    --bg: #f4f5f7; --panel: #ffffff; --text: #1c1f24; --muted: #667080; --line: #d5d9e0;
-    --accent: #2f6fed; --accent-text: #ffffff; --key: #ffffff; --bad: #c62828;
-    --u: min(58px, calc((100vw - 48px) / 16));
+  @font-face {
+    font-family: "Manrope"; font-weight: 500 800; font-style: normal;
+    src: url(data:font/woff2;base64,__FONT_BASE64__) format("woff2");
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #15171b; --panel: #1f2228; --text: #e8eaee; --muted: #98a1b0; --line: #343944;
-            --accent: #5b8cff; --accent-text: #0d1016; --key: #2a2e36; --bad: #ff7a7a; }
+  :root {
+    --ground: #ebebeb; --panel: #ffffff; --well: #f6f6f6; --soft: #f3f3f3; --ink: #111111;
+    --caption: #8a8a8a; --faint: #c4c4c4; --green: #34c759; --bad: #c62828;
+    /* One key unit. 60px in the design; smaller when the window is narrow or low. */
+    --u: max(40px, min(60px, calc((100vw - 344px) / 16), calc((100vh - 492px) / 6)));
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 24px; flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0; }
-  #status { color: var(--muted); }
-  nav { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-  nav button { border: 0; background: none; color: var(--muted); padding: 10px 14px; font: inherit; cursor: pointer;
-               border-bottom: 2px solid transparent; }
-  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
-  main { padding: 20px 24px 60px; }
-  button, select, input[type=text] { font: inherit; color: var(--text); background: var(--key);
-               border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
-  button { cursor: pointer; }
-  button:hover:not(:disabled) { border-color: var(--accent); }
-  button:disabled { opacity: .5; cursor: default; }
-  #connect, #macro-save, #rgb-save, #perkey-save { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  body:not(.connected) main { opacity: .45; pointer-events: none; }
-  #layers, .layers { display: flex; gap: 6px; margin-bottom: 14px; }
-  #layers button.active, .layers button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  #keyboard, .keyboard { position: relative; width: calc(16 * var(--u)); height: calc(6 * var(--u)); margin-bottom: 20px; }
-  .key { position: absolute; height: calc(var(--u) - 4px); padding: 2px; font-size: calc(var(--u) / 5.2);
-         line-height: 1.1; overflow: hidden; overflow-wrap: anywhere; }
-  .key.transparent { color: var(--muted); border-style: dashed; }
-  .key.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
-  #assign { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; max-width: 928px; }
-  #assign h3 { margin: 0 0 4px; font-size: 15px; }
-  details { border-top: 1px solid var(--line); padding: 8px 0; }
-  summary { cursor: pointer; font-weight: 600; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .buttons button.empty { color: var(--muted); }
-  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 10px; }
-  form { display: flex; gap: 8px; margin-top: 8px; }
-  form input { flex: 1; font-family: ui-monospace, monospace; }
-  .hint { color: var(--muted); }
-  code { font-family: ui-monospace, monospace; }
-  .macro { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; max-width: 928px; }
-  .macro span { width: 34px; color: var(--muted); }
-  .macro input { flex: 1; font-family: ui-monospace, monospace; }
-  .invalid { border-color: var(--bad) !important; color: var(--bad); }
-  .sliders { display: grid; grid-template-columns: 110px minmax(160px, 420px); gap: 12px 16px; align-items: center; max-width: 560px; }
-  .sliders input[type=range] { width: 100%; }
-  #rgb-swatch { width: 420px; max-width: 100%; height: 22px; border-radius: 6px; border: 1px solid var(--line); }
-  .stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
-  h2 { font-size: 15px; margin: 28px 0 8px; }
-  .shortcut { display: grid; grid-template-columns: 190px 170px 1fr auto; gap: 12px; align-items: center;
-              padding: 7px 0; border-top: 1px solid var(--line); max-width: 928px; }
-  .shortcut .combo { color: var(--muted); }
+  html, body { margin: 0; }
+  body { background: var(--ground); color: var(--ink); font: 600 12px/16px "Manrope", system-ui, sans-serif;
+         -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-synthesis: none; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; padding: 0; cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* top bar */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px 14px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand strong { font-size: 20px; line-height: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand span { font-size: 13px; color: var(--caption); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .status { display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 999px;
+            padding: 6px 14px 6px 10px; font-weight: 700; }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
+  body.connected .status i { background: var(--green); }
+  .os { background: var(--ink); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 11px;
+        line-height: 14px; font-weight: 800; letter-spacing: 0.04em; }
+  body:not(.connected) .os { display: none; }
+
+  /* keyboard and the card next to it */
+  .stage { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 28px; padding: 6px 32px 0; }
+  .board-col { display: flex; flex-direction: column; gap: 14px; }
+  .board { background: var(--well); border: 2px solid var(--ink); border-radius: 22px; padding: 14px; }
+  .keys { position: relative; width: calc(16 * var(--u) - 4px); height: calc(6 * var(--u) - 4px); user-select: none; }
+  .key { position: absolute; display: flex; align-items: center; justify-content: center; height: calc(var(--u) - 4px);
+         padding: 0 2px; background: var(--panel); border: 1.5px solid var(--ink); border-radius: calc(var(--u) * 0.15);
+         font-size: max(8px, calc(var(--u) / 6)); line-height: 1.2; font-weight: 800; text-transform: uppercase;
+         text-align: center; overflow: hidden; overflow-wrap: anywhere; }
+  .key.long { font-size: max(7px, calc(var(--u) / 7.2)); }
+  .key:hover:not(:disabled):not(.selected) { background: var(--soft); }
+  .key.through { border-color: var(--faint); color: #a3a3a3; }
+  .key.selected { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .key:disabled { border-color: var(--faint); color: var(--faint); }
+  .keys.pending .key { cursor: copy; }
+  .keys.paint .key { cursor: crosshair; }
+  .keys.paint .key:hover { filter: brightness(1.12); }
+  .under { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; min-height: 34px; }
+  body:not(.connected) .under { visibility: hidden; }
+  .pill { background: var(--panel); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  .pill:hover:not(:disabled) { background: var(--soft); }
+  .segmented { display: flex; gap: 4px; background: var(--panel); border-radius: 999px; padding: 4px; }
+  .segmented button { border-radius: 999px; padding: 5px 12px; font-size: 11px; line-height: 14px; font-weight: 800;
+                      letter-spacing: 0.04em; text-transform: uppercase; }
+  .segmented button:hover { background: var(--soft); }
+  .segmented button.on { background: var(--ink); color: #fff; }
+
+  .card { background: var(--panel); border-radius: 16px; padding: 16px; width: 220px; flex-shrink: 0; }
+  .card > div { display: flex; flex-direction: column; gap: 14px; }
+  body.connected #side-connect, body:not(.connected) #side-body { display: none; }
+  .card h2 { margin: 0; font-size: 13px; font-weight: 800; }
+  .card p { margin: 2px 0 0; color: var(--caption); }
+  .keyrow { display: flex; align-items: center; gap: 12px; }
+  .keycap { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; padding: 0 3px;
+            border: 1.5px solid var(--ink); border-radius: 9px; font-size: 16px; line-height: 20px; font-weight: 800;
+            text-transform: uppercase; text-align: center; overflow: hidden; overflow-wrap: anywhere; }
+  .keycap.long { font-size: 10px; line-height: 12px; }
+  .keycap.through { border-color: var(--faint); color: var(--faint); }
+  .keyrow strong, .other strong { font-weight: 700; }
+  .keyrow code { display: block; margin-top: 2px; font: 500 11px/14px var(--mono); color: var(--caption); overflow-wrap: anywhere; }
+  .rule { height: 1px; background: var(--ground); flex-shrink: 0; }
+  .caption { font-size: 11px; line-height: 14px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--caption); }
+  .other { display: flex; flex-direction: column; gap: 8px; text-align: left; border-radius: 8px; }
+  .other > span:last-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; }
+  .combo { background: var(--soft); border-radius: 6px; padding: 3px 8px; font-size: 11px; line-height: 14px; font-weight: 700; white-space: nowrap; }
+  .soft { background: var(--soft); border-radius: 999px; padding: 7px 12px; font-weight: 700; text-align: center; }
+  .soft:hover:not(:disabled) { background: var(--ground); }
+  .soft:disabled { color: var(--faint); }
+  .primary { background: var(--ink); color: #fff; border-radius: 999px; padding: 10px 12px; font-weight: 800; text-align: center; }
+  .primary:hover:not(:disabled) { background: #333; }
+  .primary:disabled { background: var(--faint); }
+  .swatch-big { height: 56px; border-radius: 9px; border: 1.5px solid var(--ink); }
+
+  /* bottom panel with folder tabs */
+  .spacer { flex: 1 1 0; min-height: 16px; }
+  .dock { flex: 6 1 330px; min-height: 330px; max-height: 470px; display: flex; flex-direction: column; padding: 0 12px 12px; }
+  body:not(.connected) .dock { opacity: 0.45; pointer-events: none; }
+  nav { display: flex; align-items: flex-end; }
+  nav button { padding: 11px 22px 10px; font-size: 13px; font-weight: 800; border-radius: 14px 14px 0 0; }
+  nav button.on { background: var(--panel); padding-inline: 24px; }
+  .panel { flex: 1; min-height: 0; background: var(--panel); border-radius: 16px; padding: 14px; }
+  .panel.first { border-top-left-radius: 0; }
+  .panel > section { display: flex; gap: 12px; height: 100%; }
+  .cats, .well { background: var(--well); border-radius: 12px; }
+  .cats { display: flex; flex-direction: column; gap: 4px; width: 150px; flex-shrink: 0; padding: 8px; overflow-y: auto; }
+  .cats button { display: flex; align-items: baseline; gap: 8px; border-radius: 8px; padding: 8px 12px; font-weight: 700; text-align: left; }
+  .cats button:hover { background: var(--ground); }
+  .cats button.on { background: var(--ink); color: #fff; font-weight: 800; }
+  .cats button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                      font-weight: 600; color: var(--caption); }
+  .cats button.invalid { color: var(--bad); }
+  .well { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; min-width: 0; overflow-y: auto; }
+  .well.grow { flex: 1 1 0; }
+  .well.side { width: 300px; flex-shrink: 0; }
+  .well .fill { flex: 1; }
+  .well > .soft { background: var(--panel); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { background: var(--key); border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 10px; white-space: nowrap; }
-  .chip button { border: 0; background: none; padding: 0 4px; color: var(--muted); }
-  #shortcut-picker { background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
-  .group-title { margin: 22px 0 4px; font-weight: 600; }
-  #perkey-palette { display: flex; flex-wrap: wrap; gap: 4px; }
-  #perkey-palette button { width: 28px; height: 28px; padding: 0; }
-  #perkey-palette button.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #perkey-keyboard { position: relative; width: calc(16 * var(--u)); height: calc(6 * var(--u)); margin: 14px 0; user-select: none; }
-  #perkey-keyboard .key { cursor: crosshair; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
-  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg);
-           padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  .chips + .caption { margin-top: 6px; }
+  .chip { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 40px; padding: 0 10px; flex-shrink: 0;
+          background: var(--panel); border: 1.5px solid var(--ink); border-radius: 8px; font-size: 10px; line-height: 12px;
+          font-weight: 800; text-transform: uppercase; white-space: nowrap; }
+  .chip:hover:not(.on) { background: var(--soft); }
+  .chip.on { background: var(--ink); color: #fff; }
+  .chip.empty { border-color: var(--faint); color: var(--caption); }
+  .hint { margin: 0; color: var(--caption); }
+  .hint code, .field { font-family: var(--mono); font-weight: 500; }
+  .invalid { color: var(--bad) !important; }
+  .field { background: var(--panel); border: 0; border-radius: 8px; padding: 9px 12px; min-width: 0; }
+  form.row { display: flex; gap: 6px; }
+  form.row .field { flex: 1; }
+  form.row .soft { background: var(--panel); }
+
+  /* own shortcut builder */
+  .mods { display: flex; gap: 6px; }
+  .mods button { flex: 1; background: var(--panel); border: 1.5px solid var(--ink); border-radius: 8px; padding: 7.5px 0;
+                 font-size: 11px; line-height: 14px; font-weight: 800; text-transform: uppercase; }
+  .mods button.on { background: var(--ink); color: #fff; }
+  .pluskey { display: flex; align-items: center; justify-content: space-between; background: var(--panel); border-radius: 8px;
+             padding: 0 4px 0 12px; font-weight: 700; color: var(--caption); }
+  .pluskey select { border: 0; background: none; padding: 9px 4px; font-weight: 800; color: var(--ink); cursor: pointer;
+                    text-align: right; text-transform: uppercase; }
+  .result { padding: 4px 2px 0; }
+  .result strong { display: block; font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .result span { color: var(--caption); }
+
+  /* shortcuts list */
+  .shortcut { display: grid; grid-template-columns: minmax(120px, 210px) 132px 1fr auto; gap: 12px; align-items: center;
+              background: var(--panel); border-radius: 8px; padding: 6px 6px 6px 12px; }
+  .shortcut > strong { font-weight: 700; }
+  .shortcut .combo { justify-self: start; }
+  .places { display: flex; flex-wrap: wrap; gap: 6px; }
+  .place { display: flex; align-items: center; gap: 2px; border: 1.5px solid var(--ink); border-radius: 999px;
+           padding: 1px 4px 1px 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .place button { padding: 0 5px; font-size: 14px; line-height: 18px; color: var(--caption); }
+  .place button:hover { color: var(--ink); }
+  .shortcut .soft { padding: 6px 12px; white-space: nowrap; }
+
+  /* macros */
+  #macro-text { flex: 1; min-height: 60px; resize: none; line-height: 18px; }
+
+  /* lighting */
+  .sliders { display: grid; grid-template-columns: 76px 1fr; gap: 10px 12px; align-items: center; font-weight: 700; }
+  .sliders input { width: 100%; accent-color: var(--ink); margin: 0; }
+  #rgb-swatch { height: 18px; border-radius: 6px; }
+  #perkey-palette { display: flex; flex-wrap: wrap; gap: 6px; }
+  #perkey-palette button { width: 34px; height: 34px; border: 1.5px solid var(--ink); border-radius: 8px; }
+  #perkey-palette button.on { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row .soft { background: var(--panel); }
+  .pick { display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 999px; padding: 4px 6px 4px 14px;
+          font-weight: 700; cursor: pointer; }
+  .pick input { width: 30px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .switch { display: flex; align-items: center; justify-content: space-between; background: var(--panel); border-radius: 8px;
+            padding: 9px 12px; font-weight: 700; cursor: pointer; }
+  .switch input { appearance: none; width: 34px; height: 20px; margin: 0; border-radius: 999px; background: var(--faint);
+                  position: relative; cursor: pointer; transition: background .15s; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+                         background: #fff; transition: left .15s; }
+  .switch input:checked { background: var(--ink); }
+  .switch input:checked::after { left: 16px; }
+
+  /* backup */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-content: start; }
+  .tile { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border-radius: 10px; padding: 14px; }
+  .tile strong { font-size: 13px; font-weight: 800; }
+  .tile p { margin: 0 0 8px; color: var(--caption); flex: 1; }
+  .tile .soft, .tile .primary { display: block; cursor: pointer; }
+  .tile input[type=file] { display: none; }
+
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff;
+           padding: 9px 18px; border-radius: 999px; font-weight: 700; opacity: 0; transition: opacity .2s; pointer-events: none;
+           max-width: 90vw; }
   #toast.show { opacity: 1; }
-  #toast.error { background: var(--bad); color: #fff; }
+  #toast.error { background: var(--bad); }
 </style>
 </head>
 <body>
-<header>
-  <h1>K3 configurator</h1>
-  <button id="connect">Connect keyboard</button>
-  <span id="status">Not connected</span>
-</header>
-<nav>
-  <button data-tab="keymap">Keys</button>
-  <button data-tab="shortcuts">Shortcuts</button>
-  <button data-tab="macros">Macros</button>
-  <button data-tab="lighting">Lighting</button>
-  <button data-tab="backup">Backup</button>
-</nav>
-<main>
-  <section id="tab-keymap">
-    <div id="layers"></div>
-    <div id="keyboard"></div>
-    <div id="assign"></div>
-  </section>
-
-  <section id="tab-shortcuts" hidden>
-    <p class="hint">Ready-made actions. Choose "Put on a key", then click the key that should trigger it.
-      The Fn layers are the usual place: Fn plus that key then runs the action.</p>
-    <div id="shortcut-picker" hidden>
-      <p><strong id="shortcut-pending"></strong> <button id="shortcut-cancel">Cancel</button></p>
-      <div id="shortcut-layers" class="layers"></div>
-      <div id="shortcut-keyboard" class="keyboard"></div>
+<div id="app">
+  <header class="topbar">
+    <div class="brand"><strong>K3</strong><span>Configurator</span></div>
+    <div class="topbar-right">
+      <div class="status"><i></i><span id="status">Not connected</span></div>
+      <div class="os" id="os" title="The layers being edited. The switch on the keyboard picks Mac or Win."></div>
     </div>
-    <div id="shortcut-list"></div>
-    <h2>Your own shortcut</h2>
-    <div class="row" id="shortcut-custom"></div>
-  </section>
+  </header>
 
-  <section id="tab-macros" hidden>
-    <p class="hint">Text is typed as written. <code>{KC_ENT}</code> taps a key, <code>{+KC_LGUI}</code> holds it,
-      <code>{-KC_LGUI}</code> releases it, <code>{250}</code> waits 250 ms, <code>{{</code> and <code>}}</code> are braces.
-      Example: <code>{+KC_LGUI}{KC_SPC}{-KC_LGUI}{300}terminal{KC_ENT}</code>.
-      Put a macro on a key in the Keys tab.</p>
-    <div id="macro-list"></div>
-    <p id="macro-usage" class="hint"></p>
-    <button id="macro-save">Save macros</button>
-  </section>
-
-  <section id="tab-lighting" hidden>
-    <div class="sliders">
-      <label for="rgb-effect">Effect</label><select id="rgb-effect"></select>
-      <label for="rgb-brightness">Brightness</label><input type="range" id="rgb-brightness" min="0" max="255">
-      <label for="rgb-speed">Speed</label><input type="range" id="rgb-speed" min="0" max="255">
-      <label for="rgb-hue">Hue</label><input type="range" id="rgb-hue" min="0" max="255">
-      <label for="rgb-sat">Saturation</label><input type="range" id="rgb-sat" min="0" max="255">
-      <span></span><div id="rgb-swatch"></div>
-    </div>
-    <p class="hint">Changes show on the keyboard at once. They are kept after unplugging only when saved.</p>
-    <button id="rgb-save">Save as default</button>
-
-    <div id="perkey" hidden>
-      <h2>Colour per key</h2>
-      <div class="row">
-        <label><input type="checkbox" id="perkey-enabled"> Show per-key colours</label>
-        <label>Profile <select id="perkey-profile"></select></label>
-      </div>
-      <p class="hint">Pick a colour, then click or drag over keys. The colour picker changes the selected palette entry.
-        Brightness above applies here too. Put <code>PK_TOGG</code> (on/off) and <code>PK_NEXT</code> (next profile)
-        on keys in the Keys tab, under Lighting.</p>
-      <div class="row">
-        <div id="perkey-palette"></div>
-        <input type="color" id="perkey-color">
-      </div>
-      <div id="perkey-keyboard"></div>
-      <div class="row">
-        <button id="perkey-fill">Fill all keys</button>
-        <button id="perkey-game">Preset: WASD and arrows</button>
-        <button id="perkey-save">Save profile</button>
+  <div class="stage">
+    <div class="board-col">
+      <div class="board"><div id="keyboard" class="keys"></div></div>
+      <div class="under">
+        <div id="board-actions"></div>
+        <div id="layers" class="segmented"></div>
       </div>
     </div>
-  </section>
+    <aside class="card">
+      <div id="side-connect">
+        <div>
+          <h2>Connect your keyboard</h2>
+          <p id="connect-hint">Plug the K3 in with the cable. Chrome then asks which keyboard to use.</p>
+        </div>
+        <button id="connect" class="primary">Connect keyboard</button>
+      </div>
+      <div id="side-body"></div>
+    </aside>
+  </div>
 
-  <section id="tab-backup" hidden>
-    <div class="stack">
-      <button id="backup-download">Download keymap and macros</button>
-      <label>Restore from file: <input type="file" id="backup-file" accept="application/json"></label>
-      <button id="backup-reset">Reset keymap to firmware defaults</button>
-      <button id="backup-clear-macros">Delete all macros</button>
+  <div class="spacer"></div>
+
+  <div class="dock">
+    <nav>
+      <button data-tab="keymap">Keys</button>
+      <button data-tab="shortcuts">Shortcuts</button>
+      <button data-tab="macros">Macros</button>
+      <button data-tab="lighting">Lighting</button>
+      <button data-tab="backup">Backup</button>
+    </nav>
+    <div class="panel">
+      <section id="tab-keymap">
+        <div class="cats" id="key-cats"></div>
+        <div class="well grow" id="key-choices"></div>
+        <div class="well side" id="key-builder"></div>
+      </section>
+
+      <section id="tab-shortcuts" hidden>
+        <div class="cats" id="shortcut-cats"></div>
+        <div class="well grow" id="shortcut-list"></div>
+        <div class="well side" id="shortcut-builder"></div>
+      </section>
+
+      <section id="tab-macros" hidden>
+        <div class="cats" id="macro-list"></div>
+        <div class="well grow">
+          <div class="caption" id="macro-title"></div>
+          <textarea id="macro-text" class="field" spellcheck="false" placeholder="Empty macro"></textarea>
+          <p class="hint">Text is typed as written. <code>{KC_ENT}</code> taps a key, <code>{+KC_LGUI}</code> holds it,
+            <code>{-KC_LGUI}</code> releases it, <code>{250}</code> waits 250 ms, <code>{{</code> and <code>}}</code> are braces.
+            Example: <code>{+KC_LGUI}{KC_SPC}{-KC_LGUI}{300}terminal{KC_ENT}</code></p>
+        </div>
+        <div class="well side">
+          <div class="caption">Memory</div>
+          <div class="result"><strong id="macro-bytes"></strong><span id="macro-usage"></span></div>
+          <div class="fill"></div>
+          <button id="macro-put" class="soft"></button>
+          <button id="macro-save" class="primary">Save macros</button>
+        </div>
+      </section>
+
+      <section id="tab-lighting" hidden>
+        <div class="cats" id="light-cats"></div>
+        <div class="well grow" id="light-effect">
+          <div class="caption">Effect</div>
+          <div class="chips" id="rgb-effects"></div>
+        </div>
+        <div class="well side" id="light-effect-side">
+          <div class="caption">Settings</div>
+          <div class="sliders">
+            <label for="rgb-brightness">Brightness</label><input type="range" id="rgb-brightness" min="0" max="255">
+            <label for="rgb-speed">Speed</label><input type="range" id="rgb-speed" min="0" max="255">
+            <label for="rgb-hue">Hue</label><input type="range" id="rgb-hue" min="0" max="255">
+            <label for="rgb-sat">Saturation</label><input type="range" id="rgb-sat" min="0" max="255">
+            <span></span><div id="rgb-swatch"></div>
+          </div>
+          <p class="hint">Changes show on the keyboard at once. They survive unplugging only when saved.</p>
+          <div class="fill"></div>
+          <button id="rgb-save" class="primary">Save as default</button>
+        </div>
+        <div class="well grow" id="light-perkey" hidden>
+          <div class="caption">Palette</div>
+          <div id="perkey-palette"></div>
+          <p class="hint">Pick a colour, then click or drag over the keys above. Black is off.</p>
+          <div class="row">
+            <label class="pick">Change this colour <input type="color" id="perkey-color"></label>
+            <button id="perkey-fill" class="soft">Fill all keys</button>
+            <button id="perkey-game" class="soft">Only WASD and arrows</button>
+          </div>
+        </div>
+        <div class="well side" id="light-perkey-side" hidden>
+          <div class="caption">Colour per key</div>
+          <label class="switch">Show on the keyboard <input type="checkbox" id="perkey-enabled"></label>
+          <p class="hint">The brightness under Effect applies here too. Put <code>Color</code> (on or off) and
+            <code>Prof+</code> (next profile) on keys in the Keys tab, under Lighting.</p>
+          <div class="fill"></div>
+          <button id="perkey-save" class="primary">Save profile</button>
+        </div>
+      </section>
+
+      <section id="tab-backup" hidden>
+        <div class="well grow">
+          <div class="caption">Backup and reset</div>
+          <div class="tiles">
+            <div class="tile">
+              <strong>Download</strong>
+              <p>Saves all four layers and the macros as one file.</p>
+              <button id="backup-download" class="primary">Download keymap and macros</button>
+            </div>
+            <div class="tile">
+              <strong>Restore</strong>
+              <p>Writes a downloaded file back to the keyboard. Asks before it changes anything.</p>
+              <label class="soft">Choose a file<input type="file" id="backup-file" accept="application/json"></label>
+            </div>
+            <div class="tile">
+              <strong>Reset keys</strong>
+              <p>Puts every key on all four layers back to the firmware defaults.</p>
+              <button id="backup-reset" class="soft">Reset keymap</button>
+            </div>
+            <div class="tile">
+              <strong>Delete macros</strong>
+              <p>Empties all macro slots. Keys that run a macro keep pointing at their slot.</p>
+              <button id="backup-clear-macros" class="soft">Delete all macros</button>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
-  </section>
-</main>
+  </div>
+</div>
 <div id="toast"></div>
 <script>
 const K3_TABLE = /*__TABLE__*/null;
+const K3_DEFAULT_KEYMAP = /*__DEFAULTS__*/null;
 /*__VIA_JS__*/
 /*__APP_JS__*/
 </script>
