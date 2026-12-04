@@ -1,0 +1,7 @@
+$ tools/via_stress.py --count 100000   (2026-12-04T12:14:47+00:00)
+  2000 requests in    8.0 s (  250/s), worst latency 5.5 ms, uptime 264.0 s
+  4000 requests in   16.0 s (  250/s), worst latency 5.5 ms, uptime 272.0 s
+NO REPLY to request 4641 after 18.6 s (last uptime 274.571)
+exit=1 (2026-12-04T12:15:07+00:00)
+# hung; watching key events until the keyboard disconnects
+grabbed ['/dev/input/event10', '/dev/input/event11', '/dev/input/event12']

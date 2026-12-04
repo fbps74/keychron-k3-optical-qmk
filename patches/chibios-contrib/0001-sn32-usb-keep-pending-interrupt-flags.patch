@@ -1,0 +1,22 @@
+diff --git a/os/hal/ports/SN32/LLD/SN32F2xx/USB/hal_usb_lld.c b/os/hal/ports/SN32/LLD/SN32F2xx/USB/hal_usb_lld.c
+index ea73be4..f3c2ed8 100644
+--- a/os/hal/ports/SN32/LLD/SN32F2xx/USB/hal_usb_lld.c
++++ b/os/hal/ports/SN32/LLD/SN32F2xx/USB/hal_usb_lld.c
+@@ -208,10 +208,14 @@ static void sn32_usb_write_fifo(usbep_t ep, const uint8_t *buf, size_t sz, bool
+ static void usb_lld_serve_interrupt(USBDriver *usbp) {
+     uint32_t iwIntFlag;
+ 
+-    /* Get Interrupt Status and clear immediately. */
++    /* Get Interrupt Status. */
+     iwIntFlag = SN32_USB->INSTS;
+-    /* Keep only PRESETUP & ERR_SETUP flags. */
+-    SN32_USB->INSTSC = ~(mskEP0_PRESETUP | mskERR_SETUP);
++    /* Do not clear all flags here: a flag raised between the read above and
++     * a blanket clear would be discarded without ever being served, which
++     * leaves that endpoint waiting for a completion forever. Every handler
++     * below clears its own flag; only the flag without a handler is cleared
++     * here, and only if this pass has seen it. */
++    SN32_USB->INSTSC = iwIntFlag & mskERR_TIMEOUT;
+ 
+     if (iwIntFlag == 0) {
+         //@20160902 add for EMC protection

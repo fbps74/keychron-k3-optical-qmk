@@ -1,0 +1,11 @@
+# OUT acceptance while hung (2026-12-04T12:27:21+00:00): 32-byte id_uptime requests, no replies expected
+stale replies pending before test: 0
+write  1: accepted           0.001 s   reply: none
+write  2: accepted           0.001 s   reply: none
+write  3: accepted           0.000 s   reply: none
+write  4: accepted           0.001 s   reply: none
+write  5: accepted           0.000 s   reply: none
+write  6: accepted           0.000 s   reply: none
+write  7: accepted           0.001 s   reply: none
+write  8: accepted           0.001 s   reply: none
+write  9: FAILED ETIMEDOUT   5.197 s   reply: none
