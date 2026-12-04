@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Generate tools/keycodes.json from the pinned QMK tree.
+"""Generate tools/keycodes-<tree>.json from a pinned QMK tree.
 
-Keycode numbers differ between QMK versions (this tree predates the 2022
-renumbering and speaks VIA protocol 9), so the table is derived from the
-headers of the tree the firmware is built from, preprocessed with the flags
-of the actual build. Run scripts/build-firmware.sh first.
+Usage: gen_keycodes.py <master|develop>
+
+Keycode numbers differ between QMK versions (sn32_master predates the 2022
+renumbering and speaks VIA protocol 9, sn32_develop speaks protocol 13), so
+each table is derived from the headers of the tree the firmware is built
+from, preprocessed with the flags of the actual build. Run
+scripts/build-firmware.sh <tree> first.
 
 Output: {"keycodes": {name: value}, "aliases": {alias: canonical name}}
 """
@@ -17,13 +20,30 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-QMK = os.path.join(ROOT, "third_party", "qmk_sn32_master")
 TOOLCHAIN = os.path.join(ROOT, "third_party", "_toolchain", "gcc-arm-none-eabi-10.3-2021.10", "bin")
-CFLAGS = os.path.join(QMK, ".build", "obj_keychron_k3_rgb_optical_ansi_via", "cflags.txt")
-ENUMS = ("hid_keyboard_keypad_usage", "internal_special_keycodes", "mouse_keys",
-         "quantum_keycodes", "via_keycodes", "user_keycodes")
-ALIAS_HEADERS = ("quantum/keycode.h", "quantum/quantum_keycodes.h")
+TREES = {
+    "master": {
+        "source": "SonixQMK sn32_master 917a76c, keychron/k3/rgb/optical_ansi:via",
+        "obj": "obj_keychron_k3_rgb_optical_ansi_via",
+        "enums": ("hid_keyboard_keypad_usage", "internal_special_keycodes", "mouse_keys",
+                  "quantum_keycodes", "via_keycodes", "user_keycodes"),
+        "alias_headers": ("quantum/keycode.h", "quantum/quantum_keycodes.h"),
+    },
+    "develop": {
+        "source": "SonixQMK sn32_develop c9f3803, keychron/k3/rgb/v2/optical_ansi:via",
+        "obj": "obj_keychron_k3_rgb_v2_optical_ansi_via",
+        "enums": ("qk_keycode_ranges", "qk_keycode_defines"),  # aliases are enum members here
+        "alias_headers": ("quantum/quantum_keycodes.h",),
+    },
+}
 STUB = '#include QMK_KEYBOARD_H\n#include "dynamic_keymap.h"\n#include "via.h"\n'
+if len(sys.argv) != 2 or sys.argv[1] not in TREES:
+    sys.exit(__doc__)
+TREE = sys.argv[1]
+QMK = os.path.join(ROOT, "third_party", f"qmk_sn32_{TREE}")
+CFLAGS = os.path.join(QMK, ".build", TREES[TREE]["obj"], "cflags.txt")
+ENUMS = TREES[TREE]["enums"]
+ALIAS_HEADERS = TREES[TREE]["alias_headers"]
 
 
 def preprocess():
@@ -104,11 +124,11 @@ def main():
     keycodes.update(parse_numeric_defines())
     keycodes = {name: value for name, value in keycodes.items() if 0 <= value <= 0xFFFF}
     out = {
-        "source": "SonixQMK sn32_master 917a76c, keychron/k3/rgb/optical_ansi:via",
+        "source": TREES[TREE]["source"],
         "keycodes": dict(sorted(keycodes.items(), key=lambda kv: (kv[1], kv[0]))),
         "aliases": dict(sorted(parse_aliases(keycodes).items())),
     }
-    path = os.path.join(ROOT, "tools", "keycodes.json")
+    path = os.path.join(ROOT, "tools", f"keycodes-{TREE}.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
         f.write("\n")

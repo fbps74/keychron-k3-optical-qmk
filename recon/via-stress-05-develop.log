@@ -1,0 +1,18 @@
+$ tools/via_stress.py --count 30000   (2026-12-04T13:38:47+00:00, develop image 3d3f13ac)
+  2000 requests in    4.0 s (  500/s), worst latency 4.7 ms, uptime 291.3 s
+  4000 requests in    8.0 s (  500/s), worst latency 4.7 ms, uptime 295.3 s
+  6000 requests in   12.0 s (  500/s), worst latency 4.7 ms, uptime 299.3 s
+  8000 requests in   16.0 s (  500/s), worst latency 4.7 ms, uptime 303.3 s
+ 10000 requests in   20.0 s (  500/s), worst latency 4.7 ms, uptime 307.3 s
+ 12000 requests in   24.0 s (  500/s), worst latency 4.7 ms, uptime 311.3 s
+ 14000 requests in   28.0 s (  500/s), worst latency 4.7 ms, uptime 315.3 s
+ 16000 requests in   32.0 s (  500/s), worst latency 4.7 ms, uptime 319.3 s
+ 18000 requests in   36.0 s (  500/s), worst latency 4.7 ms, uptime 323.3 s
+ 20000 requests in   40.0 s (  500/s), worst latency 4.7 ms, uptime 327.3 s
+ 22000 requests in   44.0 s (  500/s), worst latency 4.7 ms, uptime 331.3 s
+ 24000 requests in   48.0 s (  500/s), worst latency 4.7 ms, uptime 335.3 s
+ 26000 requests in   52.0 s (  500/s), worst latency 4.7 ms, uptime 339.4 s
+ 28000 requests in   56.0 s (  500/s), worst latency 4.7 ms, uptime 343.4 s
+ 30000 requests in   60.0 s (  500/s), worst latency 4.7 ms, uptime 347.4 s
+all 30000 requests answered in 60.0 s, worst latency 4.7 ms
+exit=0
