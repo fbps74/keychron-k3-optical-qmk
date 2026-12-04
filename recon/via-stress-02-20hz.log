@@ -1,0 +1,4 @@
+$ tools/via_stress.py --count 3000 --hz 20   (2026-12-04T12:11:00+00:00)
+  2000 requests in  100.2 s (   20/s), worst latency 3.4 ms, uptime 129.4 s
+all 3000 requests answered in 150.4 s, worst latency 3.4 ms
+exit=0

@@ -349,3 +349,29 @@ that hang happened without any key press.
   same problem.
 - Consequence for step 4: a VIA CLI on this build can hang the keyboard.
   Recovery is a replug; nothing is damaged.
+
+### Mac/Win switch, enumeration and rate dependence (12:10-12:14)
+
+- Replug at 12:10:31: again one failed first attempt (low speed, two
+  "device descriptor read/64, error -71"), then full-speed enumeration as
+  3434:fe04 one second later. That is 2 of 3 cable plug-ins or returns from
+  the ROM today; the kernel recovers by itself each time.
+- Mac/Win switch (`recon/interactive-check-02-switch.log`): the key at
+  matrix [5,1] sent KEY_LEFTALT twice (Mac layer), then KEY_LEFTMETA after
+  the user moved the side switch (Win layer). The switch selects the layer
+  at runtime. The way back was not captured (the script stopped after three
+  presses), and which physical position is which is not recorded.
+- `tools/via_stress.py --count 3000 --hz 20`: all 3000 requests answered in
+  150 s, worst latency 3.4 ms (`recon/via-stress-02-20hz.log`). Together
+  with the hangs at about 180-250 requests per second (after more than
+  10000 and after 1621 requests) this points to a rate-dependent race, but
+  three runs do not make a statistic.
+- Driver reading (`lib/chibios-contrib/.../SN32F2xx/USB/hal_usb_lld.c`,
+  pinned fa0593b): the endpoint interrupt serves an endpoint, which can
+  re-arm it from the callback, and only afterwards clears that endpoint's
+  ACK flag. A completion that lands between re-arm and clear would be lost
+  and leave the endpoint waiting forever. The driver at the sn32_develop pin
+  (ChibiOS-Contrib 4b5588b) has the same order. Hypothesis only.
+- Open question that decides the fix: while VIA is dead, do keys still
+  work? Dead keys mean the main loop is blocked in `chnWrite()` (IN side);
+  working keys mean the OUT side stopped receiving.

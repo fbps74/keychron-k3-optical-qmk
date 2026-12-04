@@ -1,0 +1,13 @@
+# waiting for replug (2026-12-04T12:09:14+00:00)
+# keyboard back as 3434:fe04 devnum 88 (2026-12-04T12:10:34+00:00)
+Dec 04 12:10:31 host kernel: usb 1-7: new low-speed USB device number 87 using xhci_hcd
+Dec 04 12:10:31 host kernel: usb 1-7: device descriptor read/64, error -71
+Dec 04 12:10:32 host kernel: usb 1-7: device descriptor read/64, error -71
+Dec 04 12:10:32 host kernel: usb 1-7: new full-speed USB device number 88 using xhci_hcd
+$ tools/interactive_check.py --switch-presses 3 --timeout 1500
+grabbed ['/dev/input/event10', '/dev/input/event11', '/dev/input/event12']
+    4.9s key  56 KEY_LEFTALT  -> [5,1] on Mac layer / [5,2] on Win layer
+    5.4s key  56 KEY_LEFTALT  -> [5,1] on Mac layer / [5,2] on Win layer
+   12.8s key 125 KEY_LEFTMETA -> [5,1] on Win layer / [5,2] on Mac layer
+switch sequence: [56, 56, 125]
+exit=0 (2026-12-04T12:10:47+00:00)
