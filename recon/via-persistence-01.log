@@ -1,0 +1,28 @@
+# persistence test: before replug (2026-12-04T13:03:49+00:00)
+0x5F12 MACRO00
+M0: k3 ok{KC_ENT}
+23 of 217 bytes used
+# waiting for replug
+# back as 3434:fe04 devnum 93 (2026-12-04T13:05:40+00:00)
+Dec 04 13:05:32 host kernel: usb 1-7: USB disconnect, device number 92
+Dec 04 13:05:38 host kernel: usb 1-7: new full-speed USB device number 93 using xhci_hcd
+# after replug
+VIA protocol 0x0009, 4 layers, matrix 6x16
+macros: 16 slots, 23 of 217 bytes used
+firmware uptime 3.2 s
+0x5F12 MACRO00
+M0: k3 ok{KC_ENT}
+23 of 217 bytes used
+layer 3 [1, 1]: MACRO00 -> KC_TRNS
+1 key(s) would change
+# waiting for macro playback (Fn+1 on the Mac layer); logging key presses until Enter
+   0.29s key   2 1
+  25.19s key  37 K
+  25.20s key   4 3
+  25.22s key  57 SPACE
+  25.24s key  24 O
+  25.25s key  37 K
+  25.27s key  28 ENTER
+sequence: [2, 37, 4, 57, 24, 37, 28]
+RESULT: macro played as expected
+# done (2026-12-04T13:06:07+00:00)
