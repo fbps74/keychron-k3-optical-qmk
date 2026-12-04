@@ -95,20 +95,34 @@ static void profile_load(uint8_t profile) {
     via_read_custom_config(&working, profile_offset(profile), sizeof(working));
 }
 
-// Called before VIA decides whether its EEPROM area is valid.
+static void perkey_write_defaults(void) {
+    for (uint8_t i = 0; i < PERKEY_PROFILES; i++) {
+        profile_defaults(&working, i);
+        via_update_custom_config(&working, profile_offset(i), sizeof(working));
+    }
+    header.magic     = PERKEY_MAGIC;
+    header.active    = 0;
+    header.prev_mode = 0;
+    via_update_custom_config(&header, 0, sizeof(header));
+    profile_load(header.active);
+}
+
+// Called by via_init(), before VIA decides whether its EEPROM area is valid.
 void via_init_kb(void) {
     via_read_custom_config(&header, 0, sizeof(header));
     if (!via_eeprom_is_valid() || header.magic != PERKEY_MAGIC || header.active >= PERKEY_PROFILES) {
-        for (uint8_t i = 0; i < PERKEY_PROFILES; i++) {
-            profile_defaults(&working, i);
-            via_update_custom_config(&working, profile_offset(i), sizeof(working));
-        }
-        header.magic     = PERKEY_MAGIC;
-        header.active    = 0;
-        header.prev_mode = 0;
-        via_update_custom_config(&header, 0, sizeof(header));
+        perkey_write_defaults();
+    } else {
+        profile_load(header.active);
     }
-    profile_load(header.active);
+}
+
+// Called at the end of eeconfig_init(). On the first boot after flashing
+// that runs after via_init() and formats the whole EEPROM, which would leave
+// the profiles written above zeroed (all keys off) without this.
+void eeconfig_init_user(void) {
+    eeconfig_update_user(0);
+    perkey_write_defaults();
 }
 
 bool perkey_render(effect_params_t *params) {

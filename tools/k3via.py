@@ -22,6 +22,9 @@ Two firmware generations are supported and detected automatically:
   k3via.py macro clear
   k3via.py rgb [--brightness 0-255] [--effect N] [--speed 0-255]
                [--hue 0-255] [--sat 0-255] [--save]        (protocol 13 only)
+  k3via.py perkey [--profile N] [--color INDEX=RRGGBB ...] [--fill INDEX]
+                  [--key ROW,COL=INDEX ...] [--enable | --disable] [--save]
+                                                 (custom keymap firmware only)
 
 Keycodes are QMK names from tools/keycodes-<tree>.json (generated from the
 pinned trees), 0x1234, or MO(n) TO(n) TG(n) TT(n) OSL(n) DF(n) LT(layer, kc)
@@ -67,6 +70,8 @@ MACRO_GET_COUNT, MACRO_GET_BUFFER_SIZE, MACRO_GET_BUFFER, MACRO_SET_BUFFER, MACR
 GET_LAYER_COUNT, KEYMAP_GET_BUFFER = 0x11, 0x12
 UNHANDLED = 0xFF
 RGB_MATRIX_CHANNEL = 3
+# Per-key colour profiles of the custom keymap: VIA custom channel 0.
+PERKEY_CHANNEL, PERKEY_INFO, PERKEY_PALETTE, PERKEY_KEYS, PERKEY_ENABLE, PERKEY_CHUNK = 0, 1, 2, 3, 4, 24
 RGB_VALUES = {"brightness": 1, "effect": 2, "speed": 3, "color": 4}
 SS_PREFIX, SS_TAP, SS_DOWN, SS_UP, SS_DELAY = 1, 1, 2, 3, 4  # send_string codes
 
@@ -281,6 +286,26 @@ class Via:
     def rgb_save(self):
         self.command(CUSTOM_SAVE, RGB_MATRIX_CHANNEL)
 
+    # Per-key colours. LED order is the key order of LAYOUT_75_ansi.
+    def perkey_info(self):
+        reply = self.command(CUSTOM_GET, PERKEY_CHANNEL, PERKEY_INFO)
+        return {"active": reply[3], "profiles": reply[4], "colors": reply[5], "leds": reply[6], "mode": reply[7]}
+
+    def perkey_palette(self, colors):
+        return [tuple(self.command(CUSTOM_GET, PERKEY_CHANNEL, PERKEY_PALETTE, i)[4:7]) for i in range(colors)]
+
+    def perkey_keys(self, leds):
+        keys = []
+        for offset in range(0, leds, PERKEY_CHUNK):
+            count = min(PERKEY_CHUNK, leds - offset)
+            keys += self.command(CUSTOM_GET, PERKEY_CHANNEL, PERKEY_KEYS, offset, count)[5:5 + count]
+        return keys
+
+    def perkey_set_keys(self, offset, values):
+        for i in range(0, len(values), PERKEY_CHUNK):
+            chunk = values[i:i + PERKEY_CHUNK]
+            self.command(CUSTOM_SET, PERKEY_CHANNEL, PERKEY_KEYS, offset + i, len(chunk), *chunk)
+
 
 def encode_macro(text, kc):
     out = bytearray()
@@ -370,6 +395,14 @@ def main():
     p = sub.add_parser("rgb")
     for name in ("brightness", "effect", "speed", "hue", "sat"):
         p.add_argument(f"--{name}", type=int)
+    p.add_argument("--save", action="store_true")
+    p = sub.add_parser("perkey")
+    p.add_argument("--profile", type=int)
+    p.add_argument("--color", action="append", default=[], metavar="INDEX=RRGGBB")
+    p.add_argument("--fill", type=int, metavar="INDEX")
+    p.add_argument("--key", action="append", default=[], metavar="ROW,COL=INDEX")
+    p.add_argument("--enable", action="store_true")
+    p.add_argument("--disable", action="store_true")
     p.add_argument("--save", action="store_true")
     args = ap.parse_args()
 
@@ -482,6 +515,40 @@ def main():
         now = via.rgb_get()
         print(f"brightness {now['brightness']}, effect {now['effect']}, speed {now['speed']}, "
               f"hue {now['color'][0]}, sat {now['color'][1]}" + (" (saved)" if args.save else ""))
+
+
+    elif args.cmd == "perkey":
+        led_of = {(row, col): led for led, (row, col) in
+                  enumerate((row, col) for row in range(ROWS) for col in KEY_COLS[row])}
+        info = via.perkey_info()
+        if args.profile is not None:
+            via.command(CUSTOM_SET, PERKEY_CHANNEL, PERKEY_INFO, args.profile)
+        for item in args.color:
+            index, _, rgb = item.partition("=")
+            via.command(CUSTOM_SET, PERKEY_CHANNEL, PERKEY_PALETTE, int(index), *bytes.fromhex(rgb))
+        if args.fill is not None:
+            via.perkey_set_keys(0, [args.fill] * info["leds"])
+        for item in args.key:
+            position, _, index = item.partition("=")
+            row, col = (int(v) for v in position.split(","))
+            via.perkey_set_keys(led_of[(row, col)], [int(index)])
+        if args.enable or args.disable:
+            via.command(CUSTOM_SET, PERKEY_CHANNEL, PERKEY_ENABLE, 1 if args.enable else 0)
+        if args.save:
+            via.command(CUSTOM_SAVE, PERKEY_CHANNEL)
+        info = via.perkey_info()
+        palette = via.perkey_palette(info["colors"])
+        keys = via.perkey_keys(info["leds"])
+        enabled = via.command(CUSTOM_GET, PERKEY_CHANNEL, PERKEY_ENABLE)[3]
+        print(f"profile {info['active']} of {info['profiles']}, per-key effect {'on' if enabled else 'off'}"
+              + (" (saved)" if args.save else ""))
+        print("palette: " + " ".join(f"{i}={r:02x}{g:02x}{b:02x}" for i, (r, g, b) in enumerate(palette)))
+        positions = list(led_of)
+        used = sorted(set(keys))
+        for index in used:
+            leds = [positions[led] for led, value in enumerate(keys) if value == index]
+            shown = "all other keys" if len(leds) > 40 else " ".join(f"[{r},{c}]" for r, c in leds)
+            print(f"  colour {index}: {len(leds)} keys: {shown}")
 
 
 if __name__ == "__main__":

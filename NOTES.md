@@ -15,7 +15,7 @@ else is listed as assumed or open.
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
 | 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard and verified, including caps LED and RGB as seen by the user. Open: Mac-layer media keys, bootmagic. |
 | 7. Web configurator | `web/k3-config.html` works in Chrome on the user's Mac (lighting changed, lock shortcut assigned). |
-| 8. Per-key colours | Firmware keymap `custom` (image 14320fb3) and page section built; not flashed, waiting for a go. |
+| 8. Per-key colours | Flashed 2026-12-04 14:17 with go (image 14320fb3); protocol, CLI and page verified against the keyboard. Visual confirmation by the user pending. A first-boot bug is fixed in source (image 022a7def), not flashed. |
 
 ## 2026-12-04: recon
 
@@ -632,3 +632,33 @@ programmed 1024 chunks, ROM checksum 0xa4b3 verified.
 backing store when the write log is full; the main loop, and with it key
 scanning, stands still for that time. The page and the CLI wait 5 s for a
 reply since this was found (they used 1 s, which made a page test fail).
+
+### Flash of the per-key image (14:17, with explicit go)
+
+Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
+`scripts/flash.sh isp build/develop/..._custom.bin 14320fb3...`, ROM checksum
+0xd5c9 verified, back as 3434:fe04 one second later.
+
+- VIA: 16 macro slots in 289 bytes now. `keymap/current.json` applied (two
+  keys) and RGB effect 9 set and saved, as before the flash.
+- `tools/test_web_via.js --device`: per-key edit of the working copy, reload
+  without saving, save across a profile switch, enable/disable switching the
+  RGB matrix effect to 23 and back: all pass.
+- `tools/test_web_page.js`: the per-key section of the page paints a key,
+  edits a palette entry, applies the preset (8 keys) and drops unsaved
+  changes on reload; no script errors.
+- `tools/via_stress.py --count 10000`: all answered, worst latency 3.9 ms.
+- Bug found: after the first boot both profiles were all zero (every key
+  off). `keyboard_init()` calls `via_init()`, where the defaults were
+  written, before `eeconfig_init()` formats the whole EEPROM. Fixed in
+  source with `eeconfig_init_user()`; that image is sha256
+  `022a7deff198b941ae58a05d9a91bb957b5cf095199ebf526affe3a630de97d0`
+  (two identical builds) and has NOT been flashed. The keyboard still runs
+  14320fb3; its profiles were set to the intended defaults from the host
+  with `tools/k3via.py perkey` (profile 1: red on W A S D, left, right;
+  profile 2: all white).
+- New in the CLI: `k3via.py perkey` (profile, palette, keys, enable, save).
+- Bound at runtime, in `keymap/current.json`: Fn+G = PK_TOGG and Fn+P =
+  PK_NEXT on both Fn layers, next to the two Mac lock shortcuts.
+- The per-key effect was switched on from the host at the end, profile 1,
+  for the user to look at.
