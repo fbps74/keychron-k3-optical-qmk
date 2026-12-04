@@ -1,0 +1,118 @@
+$ tools/keytest.py --timeout 1500   (2026-12-04T12:47:03+00:00, patched image 0dd14c9c)
+raw HID /dev/hidraw1, evdev ['/dev/input/event10', '/dev/input/event11', '/dev/input/event12'] (grabbed), mode VIA matrix at 50 Hz
+idle matrix bits (positions without a switch): [(1, 14), (2, 14), (3, 12), (3, 14), (4, 1), (4, 12), (5, 3), (5, 4), (5, 5), (5, 7), (5, 8), (5, 9)]
+press every key once now
+  30.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+  60.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+  90.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 120.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 150.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 180.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 210.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 240.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 270.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 300.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 330.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 360.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 390.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 420.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 450.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 480.0s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 510.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 540.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 570.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 600.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 630.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 660.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 690.1s  still missing 84: Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Light ` 1 2 3 4 5 6 7 8 9 0 - = Backspace PgUp Tab Q W E R T Y U I O P [ ] \ PgDn Caps A S D F G H J K L ; ' Enter Home LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 702.7s  [0, 0] Esc        matrix (1/84)
+ 703.0s  [0, 1] F1         matrix (2/84)
+ 703.4s  [0, 2] F2         matrix (3/84)
+ 703.8s  [0, 3] F3         matrix (4/84)
+ 704.1s  [0, 4] F4         matrix (5/84)
+ 704.4s  [0, 5] F5         matrix (6/84)
+ 704.8s  [0, 6] F6         matrix (7/84)
+ 705.0s  [0, 7] F7         matrix (8/84)
+ 705.4s  [0, 8] F8         matrix (9/84)
+ 705.6s  [0, 9] F9         matrix (10/84)
+ 705.9s  [0,10] F10        matrix (11/84)
+ 706.3s  [0,11] F11        matrix (12/84)
+ 706.6s  [0,12] F12        matrix (13/84)
+ 707.0s  [0,13] PrtSc      matrix (14/84)
+ 707.3s  [0,14] Del        matrix (15/84)
+ 707.6s  [0,15] Light      matrix (16/84)
+ 707.9s  [1,15] PgUp       matrix (17/84)
+ 708.3s  [1,13] Backspace  matrix (18/84)
+ 708.9s  [1,12] =          matrix (19/84)
+ 709.2s  [1,11] -          matrix (20/84)
+ 709.6s  [1,10] 0          matrix (21/84)
+ 709.9s  [1, 9] 9          matrix (22/84)
+ 710.2s  [1, 8] 8          matrix (23/84)
+ 710.5s  [1, 7] 7          matrix (24/84)
+ 710.8s  [1, 6] 6          matrix (25/84)
+ 711.1s  [1, 5] 5          matrix (26/84)
+ 711.5s  [1, 4] 4          matrix (27/84)
+ 711.8s  [1, 3] 3          matrix (28/84)
+ 712.1s  [1, 2] 2          matrix (29/84)
+ 712.4s  [1, 1] 1          matrix (30/84)
+ 712.8s  [1, 0] `          matrix (31/84)
+ 713.1s  [2, 0] Tab        matrix (32/84)
+ 713.4s  [2, 1] Q          matrix (33/84)
+ 713.7s  [2, 2] W          matrix (34/84)
+ 714.0s  [2, 3] E          matrix (35/84)
+ 714.3s  [2, 4] R          matrix (36/84)
+ 714.6s  [2, 5] T          matrix (37/84)
+ 715.0s  [2, 6] Y          matrix (38/84)
+ 715.3s  [2, 7] U          matrix (39/84)
+ 715.6s  [2, 8] I          matrix (40/84)
+ 715.9s  [2, 9] O          matrix (41/84)
+ 716.2s  [2,10] P          matrix (42/84)
+ 716.5s  [2,11] [          matrix (43/84)
+ 716.8s  [2,12] ]          matrix (44/84)
+ 717.2s  [2,13] \          matrix (45/84)
+ 717.5s  [2,15] PgDn       matrix (46/84)
+ 717.8s  [3,15] Home       matrix (47/84)
+ 718.1s  [3,13] Enter      matrix (48/84)
+ 718.5s  [3,11] '          matrix (49/84)
+ 718.8s  [3,10] ;          matrix (50/84)
+ 719.2s  [3, 9] L          matrix (51/84)
+ 719.5s  [3, 8] K          matrix (52/84)
+ 719.9s  [3, 7] J          matrix (53/84)
+ 720.1s  still missing 31: Caps A S D F G H LShift Z X C V B N M , . / RShift Up End LCtrl LWin/Opt LAlt/Cmd Space RAlt/Cmd Fn RCtrl Left Down Right
+ 720.2s  [3, 6] H          matrix (54/84)
+ 720.5s  [3, 5] G          matrix (55/84)
+ 720.9s  [3, 4] F          matrix (56/84)
+ 721.2s  [3, 3] D          matrix (57/84)
+ 721.6s  [3, 2] S          matrix (58/84)
+ 721.9s  [3, 1] A          matrix (59/84)
+ 722.3s  [3, 0] Caps       matrix (60/84)
+ 722.6s  [4, 0] LShift     matrix (61/84)
+ 723.0s  [4, 2] Z          matrix (62/84)
+ 723.3s  [4, 3] X          matrix (63/84)
+ 723.6s  [4, 4] C          matrix (64/84)
+ 724.0s  [4, 5] V          matrix (65/84)
+ 724.3s  [4, 6] B          matrix (66/84)
+ 724.6s  [4, 7] N          matrix (67/84)
+ 725.0s  [4, 8] M          matrix (68/84)
+ 725.4s  [4, 9] ,          matrix (69/84)
+ 725.7s  [4,10] .          matrix (70/84)
+ 726.0s  [4,11] /          matrix (71/84)
+ 726.4s  [4,13] RShift     matrix (72/84)
+ 726.7s  [4,14] Up         matrix (73/84)
+ 727.1s  [4,15] End        matrix (74/84)
+ 727.3s  [5,15] Right      matrix (75/84)
+ 727.7s  [5,14] Down       matrix (76/84)
+ 728.0s  [5,13] Left       matrix (77/84)
+ 728.3s  [5,12] RCtrl      matrix (78/84)
+ 728.7s  [5,11] Fn         matrix (79/84)
+ 729.0s  [5,10] RAlt/Cmd   matrix (80/84)
+ 729.4s  [5, 6] Space      matrix (81/84)
+ 730.1s  [5, 2] LAlt/Cmd   matrix (82/84)
+ 730.5s  [5, 1] LWin/Opt   matrix (83/84)
+ 730.8s  [5, 0] LCtrl      matrix (84/84)
+
+84/84 keys seen in 731 s
+evdev: 84 key-down events, 81 distinct codes
+evdev codes with a press but no release: [29]
+liveness: VIA answers, firmware uptime 1165.7 s
+exit=0 (2026-12-04T12:59:15+00:00)

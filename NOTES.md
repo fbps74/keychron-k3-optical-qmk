@@ -10,7 +10,8 @@ else is listed as assumed or open.
 |------|-------|
 | 1. Recon | Done 2026-12-04. |
 | 2. Baseline build | Done 2026-12-04. Reproducible, image checks pass. |
-| 3. First flash | Done 2026-12-04. Baseline flashed and verified; a USB driver bug found, patched and reflashed (image 0dd14c9c). Open: key re-check on the patched image, bootmagic. |
+| 3. First flash | Done 2026-12-04. Patched image 0dd14c9c is on the keyboard and verified (keys, RGB, caps LED, Mac/Win switch, Fn+Esc, ROM round trip, VIA under load). Open: bootmagic. |
+| 4. Runtime configuration | In progress |
 
 ## 2026-12-04: recon
 
@@ -418,5 +419,11 @@ that hang happened without any key press.
   entered the ROM. Treat bootmagic as not working until shown otherwise.
 - Enumeration at the 12:33 plug-in: again one failed low-speed attempt, then
   fine. Three of four cable plug-ins so far.
-
-Still to do on the patched image: a key test, since the USB driver changed.
+- Key test on the patched image (`recon/keytest-03-patched.log`, matrix
+  polled over VIA at 50 Hz plus evdev): 84 of 84 keys seen in the matrix,
+  including Fn and Light; 84 key-down events for 81 distinct codes, the same
+  one-press-per-key picture as before the patch. The single "press without
+  release" is the last key, pressed as the test ended. VIA still answered
+  after 731 s of polling (about 36000 requests), uptime 1165.7 s.
+- The key codes show the Mac layer again, after the Win layer at 12:10, so
+  the side switch works in both directions.
