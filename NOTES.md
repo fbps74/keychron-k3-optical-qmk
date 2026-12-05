@@ -126,14 +126,15 @@ Built without root by `scripts/build-flasher.sh` (libusb backend).
 
 ### Stock firmware
 
-Source pages archived as JSON under `stock/` (fetched 2026-12-04):
+Source pages (read 2026-12-04; copies are kept locally under `stock/`,
+outside git):
 `keychron.com/pages/firmware-for-k3-us-keyboard` and
 `.../backlight-firmware-for-k3-ansi-keyboard`. Keychron states the K3
 firmware applies to version 1 and version 2.
 
 | Version | Package | Raw image | ISP checksum | bcdDevice |
 |---------|---------|-----------|--------------|-----------|
-| V1.10 (2021-01) | `stock/k3-optical-rgb-v1.10/` Windows + macOS | extracted | 0x4b13 | 0x0110 |
+| V1.10 (2021-01) | `stock/k3-optical-rgb-v1.10/` Windows + macOS (fetched by `scripts/fetch-stock.sh`, not in git) | extracted | 0x4b13 | 0x0110 |
 | V1.17 (2021-07) | `stock/k3-optical-rgb-backlight-update/` Windows | extracted | 0x4d10 | 0x0117 |
 | V1.18 (2021-08) | same directory, macOS only | not extracted | unknown | unknown |
 
@@ -687,11 +688,11 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
   (playwright-core, `third_party/_node/_browsers`) with `navigator.hid`
   bridged to hidraw, and takes screenshots. This is the first time the page
   was seen rendered on this machine.
-- The version in question (commit 63426ce) rendered against the keyboard:
+- The version in question (commit a8035f8) rendered against the keyboard:
   no script or console errors, and after clicking a key the Keys tab shows
   the Shortcut section with the modifier checkboxes, key list and "Assign
   shortcut", as in the first version. The builder code did not change
-  between those versions (`git diff 5f4c15f 5aa6cd8 -- web/src/app.js`).
+  between those versions (`git diff d8c4c7e f723640 -- web/src/app.js`).
   So the cause of what the user saw is not found; it is not reproduced.
 - The current page additionally has "Your own shortcut" on the Shortcuts
   tab, visible without selecting a key first. Windows shortcuts now show
@@ -880,3 +881,32 @@ Install on the Mac:
 - Assumed, not verified: that the raw interface needs no Input Monitoring
   permission on macOS (it did not in Chrome), and that the ad-hoc signature
   from `install.sh` is enough on the user's macOS version.
+
+## 2026-12-05: publication on GitHub
+
+The user asked for a public repository, provided nothing sensitive is in it.
+Audit of all 27 commits before pushing:
+
+- No credentials, keys, IP or MAC addresses, serial numbers. The macros in
+  `keymap/current.json` are empty.
+- Found and removed by rewriting the history (`git filter-branch`):
+  - the author and committer e-mail address of every commit, replaced by the
+    GitHub noreply address of the account;
+  - the host name and the home directory of this machine in six `recon/`
+    logs (kernel log lines and Python tracebacks), replaced by `host` and
+    `/home/user/`;
+  - `tools/__pycache__/k3via.cpython-314.pyc`, tracked in 14 early commits,
+    which held the home directory path. Found only when the search was
+    repeated with binary files included;
+  - Keychron's stock firmware (four updater downloads, two extracted images)
+    and saved copies of two keychron.com pages. Not sensitive, but Keychron's
+    to distribute. The `SHA256SUMS` files stay; `scripts/fetch-stock.sh`
+    downloads the updaters from Keychron's CDN, extracts the images and
+    checks all six files against those sums. Run from an empty directory on
+    2026-12-05: all six match.
+- All commit hashes changed with the rewrite. The two places in this file
+  that named commits were updated. Image hashes are unaffected.
+- The history from before the rewrite is kept locally in
+  `build/backup/keychron-before-publication.bundle` (git-ignored).
+- Added `LICENSE` (GPL-2.0-or-later, the text from the pinned QMK tree) and
+  a README.

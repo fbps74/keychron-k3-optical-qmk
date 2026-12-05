@@ -2,3 +2,9 @@ third_party/
 build/
 __pycache__/
 node_modules/
+# Keychron's stock firmware and saved copies of their pages: fetched by
+# scripts/fetch-stock.sh, never committed. The SHA256SUMS files are tracked.
+stock/**/*.zip
+stock/**/*.exe
+stock/**/*.bin
+stock/*.json
