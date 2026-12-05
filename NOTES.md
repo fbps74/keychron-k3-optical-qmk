@@ -14,7 +14,7 @@ else is listed as assumed or open.
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
 | 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard and verified, including caps LED and RGB as seen by the user. Open: Mac-layer media keys, bootmagic. |
-| 7. Web configurator | The first version worked in Chrome on the user's Mac (lighting changed, lock shortcut assigned). Redesigned 2026-12-04 after the approved Paper design; the redesign is checked against a simulated keyboard only, not yet against the keyboard or in Chrome on the Mac. |
+| 7. Web configurator | The first version worked in Chrome on the user's Mac (lighting changed, lock shortcut assigned). Redesigned 2026-12-04 after the approved Paper design; the redesign is checked against a simulated keyboard only, not yet against the keyboard or in Chrome on the Mac. Desktop app (Electron, macOS) built 2026-12-05; shell tested on Linux only, the macOS app itself has not been started yet. |
 | 8. Per-key colours | Done 2026-12-04: image 14320fb3 on the keyboard, verified from the host and by the user (red WASD/arrows, Fn+P, Fn+G, page on the Mac). First-boot fix exists in source only (image 022a7def). |
 
 ## 2026-12-04: recon
@@ -785,3 +785,98 @@ Log: `recon/flash-04-develop-custom.log`. Fn+Esc, ROM as 0c45:7040,
   without `--fake`), in Chrome on the Mac, mouse drag painting in a real
   browser, download and restore of a backup file (jsdom has no
   `URL.createObjectURL`).
+
+## 2026-12-05: desktop app for the Mac
+
+The user asked for an app to start from the Desktop or Dock. It is an
+Electron shell around the unchanged page; `web/k3-config.html` keeps working
+in Chrome.
+
+### What it is
+
+- `desktop/main.js`: one window that loads the page from `file://`. No
+  preload script, no Node in the page (`contextIsolation`, `sandbox`), no
+  network use. Navigation and new windows are refused, every permission
+  request other than HID is denied.
+- Electron has no device chooser, so the main process answers
+  `navigator.hid.requestDevice()` (`select-hid-device`): it picks the device
+  with 3434:FE04 from the list, which Chromium has already narrowed to the
+  page's filter (usage page 0xFF60, usage 0x61). With no K3 present it shows
+  "Keyboard not found" and cancels the request.
+- `setDevicePermissionHandler` allows 3434:FE04 for the page, so
+  `getDevices()` returns the keyboard without a prior request and the page's
+  existing reconnect code connects by itself at start.
+- Single instance lock: two instances would both hold the raw HID interface
+  and each would receive the other's replies. The same holds for the app and
+  a Chrome tab with the page open at the same time; the lock cannot prevent
+  that one.
+- Closing the window quits the app.
+- Page title changed from "K3 configurator" to "K3 Configurator" (it is the
+  window title). No other change to the page.
+- Icon: `desktop/icon.svg`, rendered by `tools/make_icon.js` to
+  `desktop/icon.icns` (PNG entries, 32 to 1024 px).
+
+### Build
+
+Pinned in `desktop/package.json` and `desktop/package-lock.json`: Electron
+45.6.1 (Chromium 156.0.8078.129), @electron/packager 20.3.1. Electron 45 has
+no postinstall download; `npx install-electron` fetches the Linux binary used
+by the test, checked against `checksums.json` in the npm package.
+
+    (cd desktop && npm ci && npx install-electron)   # once
+    tools/build_desktop.sh                            # arm64 and x64
+    node tools/test_desktop.js
+
+Output in `build/desktop/` (git-ignored):
+
+| File | sha256 |
+|------|--------|
+| `K3-Configurator-1.0.0-mac-arm64.tar.gz` (121 MB) | 067a60030b13afb40b761c9ec6447e4e4a52316699e222665ff7457b5cde997a |
+| `K3-Configurator-1.0.0-mac-x64.tar.gz` (125 MB) | b06b12b45f187eb71ba455abfba56db8e546caba8d95747c7d04f6b545f2b49f |
+
+The archives are not byte-for-byte reproducible (tar stores timestamps).
+
+Verified on the build output:
+
+- Bundle id `local.k3-configurator`, version 1.0.0, category utilities,
+  `LSMinimumSystemVersion` 13.0 (macOS Ventura or later), icon file identical
+  to `desktop/icon.icns`.
+- `app.asar` holds `main.js`, `k3-config.html` and a `package.json` without
+  the build dependencies.
+- Symlinks inside the frameworks survive in the archive.
+- Signature state: the bundle has no `_CodeSignature` directory. The arm64
+  binaries carry Electron's embedded ad-hoc signature (`LC_CODE_SIGNATURE`),
+  the x64 binaries carry none. Signing needs macOS, so the archive contains
+  `install.sh` (`desktop/install-mac.sh`): copy to /Applications, clear the
+  quarantine flag, `codesign --force --deep --sign -`, verify.
+- Packager warnings, both expected: no `.icon` (Icon Composer) file given, so
+  only the `.icns` is used; the asar integrity digest cannot be embedded on
+  Linux. The integrity fuse is off by default, so nothing checks that digest.
+
+Install on the Mac:
+
+    tar -xzf K3-Configurator-1.0.0-mac-arm64.tar.gz
+    sh "K3 Configurator-darwin-arm64/install.sh"
+
+### What was checked, and what was not
+
+- `node tools/test_desktop.js` (Electron for Linux, ozone headless, no
+  keyboard attached): passes. The page loads from `file://` as a secure
+  context with WebHID and without Node; `getDevices()` is empty and Connect
+  reaches the main process, which answers "Keyboard not found"; another
+  permission (geolocation) reads as denied; navigation and `window.open` are
+  refused; against the simulated keyboard the page connects and renders at
+  1440 x 900 with no script or console errors; the backup download arrives in
+  the main process and the saved file parses (the save dialog itself is
+  bypassed in the test).
+- `tools/test_web_via.js`, `tools/test_web_page.js --fake` and
+  `tools/shot_web.js --fake` still pass after the title change.
+- Not checked, because it needs the Mac or the keyboard: that the packaged
+  app starts on macOS at all, `install.sh` (only `sh -n`), how the icon looks
+  in the Dock, the real device path (`select-hid-device` with the K3 in the
+  list, auto-connect at start, replug), the macOS HID backend under Electron
+  (Chrome on the same Mac did reach the raw interface), the native save
+  dialog for the backup, and `confirm()` dialogs.
+- Assumed, not verified: that the raw interface needs no Input Monitoring
+  permission on macOS (it did not in Chrome), and that the ad-hoc signature
+  from `install.sh` is enough on the user's macOS version.

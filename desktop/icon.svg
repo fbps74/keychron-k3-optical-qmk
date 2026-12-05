@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- App icon. Rendered to desktop/icon.icns by tools/make_icon.js, which
+       supplies the Manrope face. Tile: 824 px with 100 px margin, as macOS
+       icons are drawn. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#111111"/>
+  <text x="512" y="560" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="400"
+        letter-spacing="-12" fill="#FFFFFF">K3</text>
+  <g fill="#333333">
+    <rect x="204" y="668" width="104" height="104" rx="24"/>
+    <rect x="332" y="668" width="104" height="104" rx="24"/>
+    <rect x="460" y="668" width="104" height="104" rx="24"/>
+    <rect x="716" y="668" width="104" height="104" rx="24"/>
+  </g>
+  <rect x="588" y="668" width="104" height="104" rx="24" fill="#34C759"/>
+</svg>
