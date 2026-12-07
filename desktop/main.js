@@ -5,7 +5,7 @@
 // hands over the K3's raw HID interface and nothing else. No preload script, no
 // Node access in the page, no network use.
 "use strict";
-const { app, BrowserWindow, Menu, dialog, session } = require("electron");
+const { app, BrowserWindow, Menu, dialog, screen, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -18,6 +18,13 @@ const isK3 = (device) => Boolean(device) && device.vendorId === K3.vendorId && d
 const page = [path.join(__dirname, "k3-config.html"), path.join(__dirname, "..", "web", "k3-config.html")]
   .find((file) => fs.existsSync(file));
 const isOurPage = (origin) => typeof origin === "string" && origin.startsWith("file://");
+
+// Sizes of the page area, without the title bar. The page is drawn for DESIGN
+// and follows the window from there, larger and smaller. Below MIN_CONTENT its
+// 40 px keys and its panel no longer fit and it would have to scroll;
+// tools/check_layout.js checks the page at this size.
+const DESIGN = { width: 1440, height: 900 };
+const MIN_CONTENT = { width: 720, height: 776 };
 
 let win = null;
 
@@ -48,16 +55,26 @@ function setupHid(ses) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    width: DESIGN.width,
+    height: DESIGN.height,
     useContentSize: true,
     show: false,
     backgroundColor: "#EBEBEB",
     title: "K3 Configurator",
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  // Below this the 40 px minimum key size of the page no longer fits.
-  win.setMinimumSize(1000, 780);
+  // Minimum and start size are given for the page area; the window adds its frame.
+  // On a screen smaller than either, the screen wins and the page scrolls.
+  const [width, height] = win.getSize();
+  const [contentWidth, contentHeight] = win.getContentSize();
+  const frame = { width: width - contentWidth, height: height - contentHeight };
+  const area = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+  win.setMinimumSize(Math.min(MIN_CONTENT.width + frame.width, area.width),
+    Math.min(MIN_CONTENT.height + frame.height, area.height));
+  if (width > area.width || height > area.height) {
+    win.setSize(Math.min(width, area.width), Math.min(height, area.height));
+    win.center();
+  }
   win.once("ready-to-show", () => win.show());
   win.on("closed", () => { win = null; });
   // The page is one local file; it never has a reason to go anywhere else.

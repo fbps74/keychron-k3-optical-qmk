@@ -24,6 +24,7 @@ const root = path.dirname(__dirname);
 const { _electron } = require(path.join(root, "third_party", "_node", "node_modules", "playwright-core"));
 const { installHidBridge } = require("./shot_web.js");
 const { createFakeK3 } = require("./fake_k3.js");
+const { inspect } = require("./check_layout.js");
 
 const realKeyboardAttached = () => fs.existsSync("/sys/bus/hid/devices") &&
   fs.readdirSync("/sys/bus/hid/devices").some((d) => d.startsWith("0003:3434:FE04."));
@@ -96,6 +97,31 @@ async function main() {
     assert.deepStrictEqual(size, [1440, 900]);
     await page.screenshot({ path: shot });
     console.log("simulated keyboard: connected inside Electron, content " + size.join("x") + ", screenshot " + shot);
+
+    // The window can be resized and the page follows it: nothing cut off at
+    // the smallest size the shell allows, at the design size, or larger.
+    const setContent = (width, height) => app.evaluate(({ BrowserWindow }, [w, h]) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      win.setContentSize(w, h);
+      return { content: win.getContentSize(), min: win.getMinimumSize(), frame: win.getSize()[1] - win.getContentSize()[1] };
+    }, [width, height]);
+    for (const [width, height] of [[720, 776], [984, 776], [1440, 900], [1900, 1150]]) {
+      await setContent(width, height);
+      await assertEventually(async () => (await page.evaluate(() => innerWidth + "x" + innerHeight)) === `${width}x${height}`,
+        `the page did not become ${width}x${height}`);
+      for (const tab of ["keymap", "shortcuts", "macros", "lighting", "backup"]) {
+        await page.click(`nav button[data-tab=${tab}]`);
+        assert.deepStrictEqual(await page.evaluate(inspect), [], `${width}x${height}, ${tab}`);
+      }
+      const key = await page.evaluate(() => document.querySelector("#keyboard .key").getBoundingClientRect().height + 4);
+      console.log(`window ${width}x${height}: nothing cut off on any tab, key ${key.toFixed(1)} px`);
+      if (width === 1900) await page.screenshot({ path: shot.replace(/\.png$/, "-large.png") });
+    }
+    const asked = await setContent(300, 200);
+    console.log(`asked for 300x200: content ${asked.content.join("x")}, minimum window ${asked.min.join("x")}, frame ${asked.frame}`);
+    assert.deepStrictEqual(asked.min, [720, 776 + asked.frame]);
+    await setContent(1440, 900);
+    await page.click("nav button[data-tab=keymap]");
 
     // The backup download ends up in the main process as a download item. The
     // save dialog that would follow is skipped by naming the file here.

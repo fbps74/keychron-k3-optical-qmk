@@ -14,7 +14,7 @@ else is listed as assumed or open.
 | 4. Runtime configuration | Tooling done and verified 2026-12-04 (CLI, write, read back, replug, macro playback). The user's own keymap and macros are still to be defined. |
 | 5. RGB | Not started; needs firmware changes (RGB is not reachable over VIA in this build). |
 | 6. Port to sn32_develop | Done 2026-12-04: image 3d3f13ac is on the keyboard and verified, including caps LED and RGB as seen by the user. Open: Mac-layer media keys, bootmagic. |
-| 7. Web configurator | The first version worked in Chrome on the user's Mac (lighting changed, lock shortcut assigned). Redesigned 2026-12-04 after the approved Paper design; the redesign is checked against a simulated keyboard only, not yet against the keyboard or in Chrome on the Mac. Desktop app (Electron, macOS) built 2026-12-05; shell tested on Linux only, the macOS app itself has not been started yet. |
+| 7. Web configurator | The first version worked in Chrome on the user's Mac (lighting changed, lock shortcut assigned). Redesigned 2026-12-04 after the approved Paper design; the redesign is checked against a simulated keyboard only, not yet against the keyboard or in Chrome on the Mac. Desktop app (Electron, macOS) built 2026-12-05; shell tested on Linux only, the macOS app itself has not been started yet. Since 2026-12-07 the page follows the window size (692 x 774 to 3440 x 1340 checked in headless Chromium and in Electron for Linux; not seen on the Mac). |
 | 8. Per-key colours | Done 2026-12-04: image 14320fb3 on the keyboard, verified from the host and by the user (red WASD/arrows, Fn+P, Fn+G, page on the Mac). First-boot fix exists in source only (image 022a7def). |
 
 ## 2026-12-04: recon
@@ -910,3 +910,101 @@ Audit of all 27 commits before pushing:
   `build/backup/keychron-before-publication.bundle` (git-ignored).
 - Added `LICENSE` (GPL-2.0-or-later, the text from the pinned QMK tree) and
   a README.
+
+## 2026-12-07: the page follows the window size
+
+The user asked for the content to be responsive in the desktop app. Before
+the change (measured with the new `tools/check_layout.js`): the key unit was
+clamped to 40..60 px, so in a 2560 x 1412 window the keyboard stayed 988 px
+wide and the panel 470 px high with empty space between them; below about
+1000 x 730 the page scrolled; the app window could not be made smaller than
+1000 x 752.
+
+### What changed
+
+All of it is CSS in `web/src/index.html`, plus the window limits in
+`desktop/main.js`. No change to `web/src/app.js` or `web/src/via.js`.
+
+- Key unit `--u`: no longer capped at 60 px. Up to 60 px it takes the height
+  the panel can spare, the panel then grows to its design height, and from a
+  window height of 900 px on the keys take half of what is added (cap 96 px).
+  In width it takes what is left beside the card.
+- Windows larger than the 1440 x 900 design enlarge the whole interface with
+  CSS `zoom` on `#app`: factor `0.4 + 0.6 * min(width/1440, height/900)`,
+  between 1 and 1.4. Text and controls grow with the keyboard, less than
+  proportionally. `--vw`, `--vh` and `--u` are registered as lengths
+  (`@property`) so they are computed once on the root in real pixels; the
+  ratio of two lengths is taken with `tan(atan2(a, b))`.
+- The keyboard is centred in the height the panel leaves over (auto margins
+  on `.stage`; the `.spacer` element is gone). The panel grows to
+  `max(470px, 7.8 * --u, half the window height)`.
+- Panel minimum 308 px (was 330 px): at that height the shortcut builder
+  still fits without scrolling. Where a side column does scroll, its main
+  button stays in view (`position: sticky`).
+- Below 984 px width the card no longer fits beside the keys. It becomes a
+  strip under the keyboard, as wide as the board; the top bar and gaps are
+  tighter; the category and builder columns are narrower.
+- Shortcut rows switch to two lines when their column is under 560 px wide
+  (container query). At 1000 px window width the "Put on ..." button used to
+  stick out of its row; the layout check found that.
+- Desktop app 1.1.0: minimum page area 720 x 776 (`MIN_CONTENT`), start size
+  1440 x 900 or the screen's work area if that is smaller. The minimum is set
+  as page area plus the frame the window reports.
+
+At the design size nothing moved: the eleven boxes measured at 1440 x 900
+(top bar, stage, board, card, row under the board, panel and its columns,
+the builder's button) have the same position and size as before. A pixel
+comparison of the five tabs against the previous page differs in at most 164
+of 1,296,000 pixels per tab, by at most 20 levels of 255. Two runs of the
+unchanged page differ from each other by up to 173 pixels, so this is within
+the renderer's own run-to-run noise; the differences were not attributed
+pixel by pixel.
+
+### Smallest sizes
+
+| Layout | Smallest window without scrolling |
+|--------|-----------------------------------|
+| Wide (card beside the keys, 984 px and wider) | 984 x 710 |
+| Narrow (card as a strip, under 984 px) | 692 x 774 |
+
+Below these the keys would have to go under 40 px, where four-letter labels
+no longer fit at 8 px type; the page scrolls instead. The app's minimum is a
+single rectangle, 720 x 776, so a wide window cannot be made as low as the
+page would allow (710).
+
+### What was checked, and what was not
+
+- `node tools/check_layout.js`: headless Chromium, simulated keyboard, 21
+  window sizes from 692 x 774 to 3440 x 1340, every tab at each, both before
+  and after connecting. For each it checks that the page does not scroll,
+  that no element lies outside the window unless it is inside a scrolling
+  box, that no element sticks out of its parent, and that no label is clipped
+  by its own box. All pass. Screenshots: `docs/screenshots/narrow-window.png`
+  (720 x 776) and `large-window.png` (2560 x 1412).
+- `node tools/test_desktop.js`: the same checks inside Electron 45.6.1 for
+  Linux after `setContentSize` to 720 x 776, 984 x 776, 1440 x 900 and
+  1900 x 1150: pass, so Chromium 156 handles `zoom`, `@property` and
+  `atan2` the same way as the headless shell. The minimum the shell sets
+  reads back as 720 x (776 + frame).
+- `tools/test_web_via.js`, `tools/test_web_page.js --fake`,
+  `tools/shot_web.js --fake`: pass.
+- Not checked: anything on macOS. In particular that dragging the window
+  edge stops at the minimum (on Linux a programmatic resize below the
+  minimum was not refused, so the test only reads the value back), the start
+  size on a screen smaller than 1440 x 900, full screen, and how the native
+  popups (`select`, colour picker) look inside the enlarged page. The real
+  keyboard was not attached; nothing was sent to it.
+- Assumed: the Chrome on the user's Mac is recent enough for `zoom` as now
+  specified (Chrome 128), `atan2` on lengths (111) and container queries
+  (105). The first version of this page worked there in December 2026, so
+  that Chrome is far newer than any of these.
+
+Archives, in `build/desktop/` (git-ignored):
+
+| File | sha256 |
+|------|--------|
+| `K3-Configurator-1.1.0-mac-arm64.tar.gz` (121 MB) | 8a79b10aea3b18724cee2793b9ceb14874934c8d84ced09379dcd29301cbd5f7 |
+| `K3-Configurator-1.1.0-mac-x64.tar.gz` (125 MB) | 3eef49e987e33d877f866596b9d8f8bbdad9570a47d33015ac80c5413a2f85e5 |
+
+Install as before; `install.sh` replaces the 1.0.0 app when it is not
+running.

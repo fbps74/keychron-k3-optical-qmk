@@ -12,11 +12,38 @@
     font-family: "Manrope"; font-weight: 500 800; font-style: normal;
     src: url(data:font/woff2;base64,__FONT_BASE64__) format("woff2");
   }
+  /* Registered as lengths so that they are worked out once, on the root, in real pixels.
+     #app below is enlarged with zoom; left as text they would be worked out again inside it. */
+  @property --vw { syntax: "<length>"; inherits: true; initial-value: 1440px; }
+  @property --vh { syntax: "<length>"; inherits: true; initial-value: 900px; }
+  @property --u { syntax: "<length>"; inherits: true; initial-value: 60px; }
   :root {
     --ground: #ebebeb; --panel: #ffffff; --well: #f6f6f6; --soft: #f3f3f3; --ink: #111111;
     --caption: #8a8a8a; --faint: #c4c4c4; --green: #34c759; --bad: #c62828;
-    /* One key unit. 60px in the design; smaller when the window is narrow or low. */
-    --u: max(40px, min(60px, calc((100vw - 344px) / 16), calc((100vh - 492px) / 6)));
+    /* How the window compares with the 1440 x 900 of the design, as a plain number
+       (tan(atan2(a, b)) divides two lengths). A larger window enlarges everything by 60%
+       of that excess, up to 1.4 times; the keys take the rest of the room, see --u. */
+    --fit: min(tan(atan2(100vw, 1440px)), tan(atan2(100vh, 900px)));
+    --zoom: clamp(1, 0.4 + 0.6 * var(--fit), 1.4);
+    /* The window in the page's own, enlarged pixels. */
+    --vw: calc(100vw / var(--zoom)); --vh: calc(100vh / var(--zoom));
+    /* What surrounds the 16 x 6 key units: paddings, borders, gaps, the card (--beside)
+       and the bars above and below (--around). --tight is --around with the panel at its
+       smallest, 308px in place of 330px. The narrow layout further down changes all three. */
+    --beside: 344px; --around: 492px; --tight: 470px;
+    /* One key unit, 60px in the design. It follows the window:
+       - width: whatever is left beside the card;
+       - height: up to 60px it takes all the height the panel can spare; the panel then
+         grows to its design height (window 900px high) and from there the keys take half
+         of what is added. When the window gets low the unit stops at 44px while the
+         panel shrinks from 330px to 308px, then goes on down to 40px.
+       Below 40px the labels no longer fit the keys, so the page scrolls instead. */
+    --u: clamp(40px,
+               min(calc((var(--vw) - var(--beside)) / 16),
+                   max(44px, min(calc((var(--vh) - var(--around)) / 6),
+                                 max(60px, calc(60px + (var(--vh) - var(--around) - 408px) / 12)))),
+                   calc((var(--vh) - var(--tight)) / 6)),
+               96px);
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
@@ -28,10 +55,10 @@
   button:disabled { cursor: default; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   [hidden] { display: none !important; }
-  #app { min-height: 100vh; display: flex; flex-direction: column; }
+  #app { zoom: var(--zoom); width: var(--vw); height: var(--vh); display: flex; flex-direction: column; }
 
   /* top bar */
-  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px 14px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px 14px; flex-shrink: 0; }
   .brand { display: flex; align-items: baseline; gap: 10px; }
   .brand strong { font-size: 20px; line-height: 24px; font-weight: 800; letter-spacing: -0.02em; }
   .brand span { font-size: 13px; color: var(--caption); }
@@ -45,7 +72,9 @@
   body:not(.connected) .os { display: none; }
 
   /* keyboard and the card next to it */
-  .stage { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 28px; padding: 6px 32px 0; }
+  /* The auto margins centre it in whatever height the panel below leaves over. */
+  .stage { display: flex; align-items: flex-start; justify-content: center; gap: 28px; padding: 6px 32px 0;
+           margin-block: auto; flex-shrink: 0; }
   .board-col { display: flex; flex-direction: column; gap: 14px; }
   .board { background: var(--well); border: 2px solid var(--ink); border-radius: 22px; padding: 14px; }
   .keys { position: relative; width: calc(16 * var(--u) - 4px); height: calc(6 * var(--u) - 4px); user-select: none; }
@@ -98,8 +127,8 @@
   .swatch-big { height: 56px; border-radius: 9px; border: 1.5px solid var(--ink); }
 
   /* bottom panel with folder tabs */
-  .spacer { flex: 1 1 0; min-height: 16px; }
-  .dock { flex: 6 1 330px; min-height: 330px; max-height: 470px; display: flex; flex-direction: column; padding: 0 12px 12px; }
+  .dock { flex: 1 1 330px; min-height: 308px; max-height: max(470px, calc(var(--u) * 7.8), calc(var(--vh) / 2)); margin-top: 16px;
+          display: flex; flex-direction: column; padding: 0 12px 12px; }
   body:not(.connected) .dock { opacity: 0.45; pointer-events: none; }
   nav { display: flex; align-items: flex-end; }
   nav button { padding: 11px 22px 10px; font-size: 13px; font-weight: 800; border-radius: 14px 14px 0 0; }
@@ -116,10 +145,12 @@
                       font-weight: 600; color: var(--caption); }
   .cats button.invalid { color: var(--bad); }
   .well { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; min-width: 0; overflow-y: auto; }
-  .well.grow { flex: 1 1 0; }
+  .well.grow { flex: 1 1 0; container-type: inline-size; }
   .well.side { width: 300px; flex-shrink: 0; }
   .well .fill { flex: 1; }
   .well > .soft { background: var(--panel); }
+  /* When the panel is low a column scrolls; its main button stays in view. */
+  .well.side > .primary { position: sticky; bottom: 0; flex-shrink: 0; box-shadow: 0 0 0 8px var(--well), 0 14px 0 0 var(--well); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips + .caption { margin-top: 6px; }
   .chip { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 40px; padding: 0 10px; flex-shrink: 0;
@@ -160,6 +191,11 @@
   .place button { padding: 0 5px; font-size: 14px; line-height: 18px; color: var(--caption); }
   .place button:hover { color: var(--ink); }
   .shortcut .soft { padding: 6px 12px; white-space: nowrap; }
+  /* Too little room for four columns: name and combination on top, the keys it is on below. */
+  @container (max-width: 560px) {
+    .shortcut { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; padding-block: 8px; }
+    .shortcut .places { grid-row: 2; grid-column: 1 / -1; }
+  }
 
   /* macros */
   #macro-text { flex: 1; min-height: 60px; resize: none; line-height: 18px; }
@@ -193,9 +229,31 @@
   .tile .soft, .tile .primary { display: block; cursor: pointer; }
   .tile input[type=file] { display: none; }
 
+  /* Narrow window: the card no longer fits beside the keys and lies under them as a strip
+     of the same width. The strip costs 90px of height; tighter bars and gaps win 26px of
+     that back, hence the larger --around and --tight. */
+  @media (max-width: 983px) {
+    :root { --beside: 52px; --around: 556px; --tight: 534px; }
+    .topbar { padding: 10px 20px 8px; }
+    .stage { flex-direction: column; align-items: center; gap: 10px; padding: 2px 12px 0; }
+    .board-col { gap: 10px; }
+    .dock { margin-top: 12px; }
+    .card { width: calc(16 * var(--u) + 28px); height: 80px; padding: 10px 16px; }
+    .card > div { flex-direction: row; align-items: center; gap: 16px; height: 100%; }
+    .card > div > * { flex: 1 1 0; min-width: 0; }
+    .card > div > .rule { flex: 0 0 1px; align-self: stretch; height: auto; }
+    .card > div > .soft, .card > div > .primary { flex: 0 0 auto; padding-inline: 16px; }
+    .card > div > .swatch-big { flex: 0 0 56px; }
+    .card > div > .keyrow { flex-grow: 1.3; }
+    .other { gap: 4px; }
+    .card p, .keyrow strong, .other strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .cats { width: 124px; }
+    .well.side { width: 232px; }
+  }
+
   #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff;
            padding: 9px 18px; border-radius: 999px; font-weight: 700; opacity: 0; transition: opacity .2s; pointer-events: none;
-           max-width: 90vw; }
+           max-width: 90vw; zoom: var(--zoom); }
   #toast.show { opacity: 1; }
   #toast.error { background: var(--bad); }
 </style>
@@ -229,8 +287,6 @@
       <div id="side-body"></div>
     </aside>
   </div>
-
-  <div class="spacer"></div>
 
   <div class="dock">
     <nav>

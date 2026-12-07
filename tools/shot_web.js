@@ -151,4 +151,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { installHidBridge }; // reused by tools/test_desktop.js
+module.exports = { installHidBridge, findFile }; // reused by tools/test_desktop.js and tools/check_layout.js

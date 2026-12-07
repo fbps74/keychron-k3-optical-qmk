@@ -32,7 +32,7 @@ SN32F248BF), used over the cable.
 | `overlay/`, `patches/` | The keyboard port and keymap, as files laid over the pinned QMK tree. |
 | `scripts/` | Fetch upstream, build the firmware and the flasher, flash with guards, fetch the stock firmware. |
 | `keymap/` | Firmware default keymaps and the keymap currently on the author's keyboard. |
-| `tools/` | Command-line VIA client, tests, page build, simulated keyboard. |
+| `tools/` | Command-line VIA client, tests, page build, layout check at a range of window sizes, simulated keyboard. |
 | `web/` | The configurator: sources in `web/src/`, built page `web/k3-config.html`. |
 | `desktop/` | The Electron shell and its macOS install script. |
 | `recon/` | Captured logs of the checks on the keyboard. |
